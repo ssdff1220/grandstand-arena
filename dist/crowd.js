@@ -42,6 +42,36 @@ export function initCrowd(overlay) {
     gain.gain.exponentialRampToValueAtTime(.001,start + .12);
     src.start(start,Math.random()); src.stop(start + .13);
   }
+  function puff(delay) {
+    if (muted) return;
+    audio();
+    if (!context) return;
+    const start = context.currentTime + delay;
+    const buzz = context.createOscillator();
+    const air = context.createBufferSource();
+    const airGain = context.createGain();
+    const filter = context.createBiquadFilter();
+    const envelope = context.createGain();
+    buzz.type = 'sawtooth';
+    buzz.frequency.setValueAtTime(112,start);
+    buzz.frequency.exponentialRampToValueAtTime(45,start+.23);
+    air.buffer = noise;
+    airGain.gain.value = .48;
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(730,start);
+    filter.frequency.exponentialRampToValueAtTime(180,start+.24);
+    envelope.gain.setValueAtTime(.001,start);
+    envelope.gain.linearRampToValueAtTime(.35,start+.023);
+    envelope.gain.exponentialRampToValueAtTime(.07,start+.11);
+    envelope.gain.linearRampToValueAtTime(.13,start+.145);
+    envelope.gain.exponentialRampToValueAtTime(.001,start+.27);
+    buzz.connect(filter).connect(envelope).connect(master);
+    air.connect(airGain).connect(filter);
+    buzz.start(start);
+    air.start(start,Math.random());
+    buzz.stop(start+.28);
+    air.stop(start+.28);
+  }
   function react(type) {
     if (!(type in labels) || performance.now() - last < 250) return;
     last = performance.now();
@@ -68,5 +98,5 @@ export function initCrowd(overlay) {
     }else if(type!=='clap') voice(type,now,.95);
     if (type === 'clap') for(let i=0;i<4;i++) clap(now+i*.23);
   }
-  return {react,mute(value){muted=Boolean(value); if(master) master.gain.setTargetAtTime(muted?0:.48,context.currentTime,.02);}};
+  return {react,puff,mute(value){muted=Boolean(value); if(master) master.gain.setTargetAtTime(muted?0:.48,context.currentTime,.02);}};
 }

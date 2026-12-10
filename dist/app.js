@@ -1,3 +1,5 @@
+import {teams, teamGroups, teamKit} from './team-kits.mjs';
+import {avatarOptions, faceFields, faceValue, gasCue} from './avatar-options.mjs';
 import * as venue from './scene.js';
 import {initCrowd} from './crowd.js';
 import {initMedia} from './media.js';
@@ -15,11 +17,11 @@ arena?.seat(35);
 const id=crypto.randomUUID?.()||Math.random().toString(36);
 let shared=false,muted=false,last=0;
 const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('grandstand-audience'):null;
-function receive(kind,data){if(kind==='reaction'){if(data.id!==id && Number(data.seat)!==currentSeat && /^#[0-9a-f]{6}$/i.test(data.jersey)){arena?.setTeam?.(Number(data.seat),Object.hasOwn(teams,data.team)?data.team:null);arena?.setFaction?.(Number(data.seat),data.faction);arena?.setJersey?.(Number(data.seat),data.jersey)}arena?.react(data.type,data.seat,data.id===id);crowd.react(data.type)}else if(kind==='chat'){if(danmuEnabled){const line=document.createElement('span');line.className='danmu';line.style.top=(12+Math.random()*48)+'%';line.textContent=data.message;el('effects').append(line);line.addEventListener('animationend',()=>line.remove());}const li=document.createElement('li');li.textContent=(data.id===id?'你':'观众')+' · '+data.message;el('messages').append(li);if(el('messages').children.length>60)el('messages').firstChild.remove();if(!el('chatPanel').hidden)li.scrollIntoView({block:'nearest'})}}
+function receive(kind,data){if(kind==='reaction'){if(data.id!==id && Number(data.seat)!==currentSeat){const remote=data.appearance??{};const team=remote.team||data.team;arena?.setAppearance?.(Number(data.seat),{...remote,team:Object.hasOwn(teams,team)?team:null,jerseyColor:remote.jerseyColor||data.jersey})}arena?.react(data.type,data.seat,data.id===id);crowd.react(data.type)}else if(kind==='chat'){if(danmuEnabled){const line=document.createElement('span');line.className='danmu';line.style.top=(12+Math.random()*48)+'%';line.textContent=data.message;el('effects').append(line);line.addEventListener('animationend',()=>line.remove());}const li=document.createElement('li');li.textContent=(data.id===id?'你':'观众')+' · '+data.message;el('messages').append(li);if(el('messages').children.length>60)el('messages').firstChild.remove();if(!el('chatPanel').hidden)li.scrollIntoView({block:'nearest'})}}
 if(channel)channel.onmessage=e=>{if(!shared)receive(e.data.kind,e.data.data)};
-function send(kind,data){data.id=id;receive(kind,data);if(shared){fetch('/arena-'+(kind==='chat'?'chat':'react')+'?'+new URLSearchParams(data),{method:'POST'}).catch(console.warn)}else channel?.postMessage({kind,data})}
+function send(kind,data){data.id=id;receive(kind,data);if(shared){fetch('/arena-'+(kind==='chat'?'chat':'react')+'?'+new URLSearchParams({...data,...(data.appearance?{appearance:JSON.stringify(data.appearance)}:{})}),{method:'POST'}).catch(console.warn)}else channel?.postMessage({kind,data})}
 fetch('/arena-mode').then(r=>r.text()).then(mode=>{if(mode!=='shared')return;const stream=new EventSource('/arena-events');stream.onopen=()=>shared=true;stream.onerror=()=>{shared=false;el('presence').textContent='正在重连'};stream.addEventListener('audience',e=>el('presence').textContent=e.data+' 人在场');for(const kind of ['chat','reaction'])stream.addEventListener(kind,e=>{const data=JSON.parse(e.data);if(data.id!==id)receive(kind,data)})}).catch(()=>{});
-function react(type){if(Date.now()-last<350)return;last=Date.now();send('reaction',{type,seat:seat.value,jersey:appearance.jerseyColor,faction:appearance.faction,team:appearance.team})}
+function react(type){if(Date.now()-last<350)return;last=Date.now();send('reaction',{type,seat:seat.value,jersey:appearance.jerseyColor,team:appearance.team,appearance:{...appearance}})}
 const buttons=[...document.querySelectorAll('[data-type]')];for(const b of buttons)b.onclick=()=>react(b.dataset.type);
 el('chatForm').onsubmit=e=>{e.preventDefault();const message=el('msg').value.trim();if(message)send('chat',{message});el('msg').value=''};
 el('mute').onclick=()=>{muted=!muted;crowd.mute(muted);el('mute').textContent='观众音效 · '+(muted?'关':'开')};
@@ -41,12 +43,6 @@ function savePreference(key,value){try{localStorage.setItem(key,value)}catch{}}
 let danmuEnabled=readPreference('arena.danmu','on')==='on';
 function syncDanmu(){el('danmuToggle').textContent='弹幕 · '+(danmuEnabled?'开':'关');el('danmuToggle').setAttribute('aria-pressed',String(danmuEnabled));if(!danmuEnabled)el('effects').querySelectorAll('.danmu').forEach(n=>n.remove())}
 syncDanmu();el('danmuToggle').onclick=()=>{danmuEnabled=!danmuEnabled;syncDanmu();savePreference('arena.danmu',danmuEnabled?'on':'off')};
-const teamGroups={
- '中国与亚洲':{'TYLOO':'#d2383f','Lynn Vision':'#65bad2','Rare Atom':'#8869e3','The MongolZ':'#b67945','Chinggis Warriors':'#a06745','ATOX':'#e29e3a','NKT':'#cf283c','JiJieHao':'#fc9150'},
- '欧洲与独联体':{'Vitality':'#f7ce25','NAVI':'#ead844','Spirit':'#abb9c8','FaZe':'#e34e55','MOUZ':'#d63655','G2':'#ededec','Falcons':'#2bae73','Astralis':'#ea3943','Ninjas in Pyjamas':'#d7ef42','Fnatic':'#ff901e','Heroic':'#c64449','GamerLegion':'#46b0ec','BIG':'#dddddf','Virtus.pro':'#f38d31','3DMAX':'#e34047','B8':'#ecad35','Aurora':'#47dca2','ENCE':'#e9a653','Eternal Fire':'#3e9cb8','FUT':'#c83f48','1win':'#388aff','Monte':'#53bbef','BetBoom':'#f1c832','PARIVISION':'#59d4c2'},
- '美洲与大洋洲':{'FURIA':'#394351','Liquid':'#294a75','MIBR':'#53a9bf','paiN':'#df374f','Imperial':'#4bad66','Legacy':'#e6c75d','9z':'#905ace','M80':'#cfab61','NRG':'#c6c0e1','Complexity':'#405eb0','Wildcard':'#b53654','FlyQuest':'#589d57'}
-};
-const teams={'自由配色':'#ff8038',...Object.assign({},...Object.values(teamGroups))};
 el('team').add(new Option('自由配色','自由配色'));
 for(const [region,entries] of Object.entries(teamGroups)){
  const group=document.createElement('optgroup');group.label=region;
@@ -55,35 +51,100 @@ for(const [region,entries] of Object.entries(teamGroups)){
 }
 // ===== 角色外观（6号 · 角色编辑；数据格式供 2号 人物模型读取） =====
 // window.ARENA_APPEARANCE = {
-//   faction:'ct'|'t', team:'自由配色'|队伍名, jerseyColor:'#rrggbb',
+//   gender:'male'|'female', style:'fan'|'sheep'|'wolf'|'bear'|'sleepy', team:'自由配色'|队伍名, jerseyColor:'#rrggbb',
 //   hair:'none'|'buzz'|'short'|'long'|'spiky', hairColor:'#rrggbb',
 //   hat:'none'|'cap'|'beanie'|'bucket', backName:'≤8字符'
 // }
 const APPEARANCE_KEY='arena.appearance';
 let preview,currentSeat=Number(seat.value),statsStarted=false;
-let appearance={faction:readPreference('arena.faction','ct')==='t'?'t':'ct',team:readPreference('arena.team','自由配色'),jerseyColor:readPreference('arena.jersey',teams['自由配色']),hair:'none',hairColor:'#1a1a1a',hat:'none',backName:''};
+let appearance={gender:'male',style:'fan',team:readPreference('arena.team','自由配色'),jerseyColor:readPreference('arena.jersey',teams['自由配色']),hair:'short',hairColor:'#1a1a1a',hat:'none',backName:''};
 if(!Object.hasOwn(teams,appearance.team))appearance.team='自由配色';
 if(!/^#[0-9a-f]{6}$/i.test(appearance.jerseyColor))appearance.jerseyColor=teams[appearance.team];
 try{const saved=JSON.parse(localStorage.getItem(APPEARANCE_KEY)||'null');if(saved&&typeof saved==='object')appearance={...appearance,...saved}}catch{}
+Object.assign(appearance,avatarOptions(appearance));
+appearance.gender=appearance.gender==='female'?'female':'male';
+appearance.style=['fan','sheep','wolf','bear','sleepy'].includes(appearance.style)?appearance.style:'fan';
+if(!Object.hasOwn(teams,appearance.team))appearance.team='自由配色';
+if(!/^#[0-9a-f]{6}$/i.test(appearance.jerseyColor))appearance.jerseyColor=teams[appearance.team];
+appearance.hair=['none','buzz','short','long','spiky'].includes(appearance.hair)?appearance.hair:'short';
+appearance.hairColor=/^#[0-9a-f]{6}$/i.test(appearance.hairColor)?appearance.hairColor:'#1a1a1a';
+appearance.hat=['none','cap','beanie','bucket'].includes(appearance.hat)?appearance.hat:'none';
+appearance.backName=String(appearance.backName||'').slice(0,8);
 function saveAppearance(){try{localStorage.setItem(APPEARANCE_KEY,JSON.stringify(appearance))}catch{};window.ARENA_APPEARANCE={...appearance}}
 function applyAppearance(){
- arena?.setTeam?.(currentSeat,appearance.team);preview?.setTeam?.(appearance.team);
- arena?.setFaction?.(currentSeat,appearance.faction);preview?.setFaction?.(appearance.faction);
- arena?.setJersey?.(currentSeat,appearance.jerseyColor);preview?.setColor(appearance.jerseyColor);
+ const kit=teamKit(appearance.team);
+ el('outfit').options[0].textContent=kit.sport==='basketball'?'无袖比赛球衣':kit.team==='T1'?'战队比赛夹克':'短袖比赛球衣';
+ el('teamPanel').dataset.style=appearance.style;
+ document.querySelectorAll('.fan-style-card').forEach(card=>card.classList.toggle('active',card.dataset.style===appearance.style));
+
+
+ arena?.setAppearance?.(currentSeat,appearance);
  preview?.setAppearance?.(appearance);
- el('backNameTag').textContent=appearance.backName||'背名未设置';
  saveAppearance();
 }
-el('faction').value=appearance.faction;el('team').value=appearance.team;el('jerseyColor').value=appearance.jerseyColor;
+el('gender').value=appearance.gender;el('team').value=appearance.team;el('jerseyColor').value=appearance.jerseyColor;
 el('hair').value=appearance.hair;el('hairColor').value=appearance.hairColor;el('hat').value=appearance.hat;el('backName').value=appearance.backName;
-el('faction').onchange=()=>{appearance.faction=el('faction').value;applyAppearance()};
+el('gender').onchange=()=>{appearance.gender=el('gender').value;applyAppearance()};
 el('team').onchange=()=>{appearance.team=el('team').value;appearance.jerseyColor=teams[el('team').value];el('jerseyColor').value=appearance.jerseyColor;applyAppearance()};
 el('jerseyColor').oninput=()=>{appearance.jerseyColor=el('jerseyColor').value;applyAppearance()};
 el('hair').onchange=()=>{appearance.hair=el('hair').value;applyAppearance()};
 el('hairColor').oninput=()=>{appearance.hairColor=el('hairColor').value;applyAppearance()};
 el('hat').onchange=()=>{appearance.hat=el('hat').value;applyAppearance()};
 el('backName').oninput=()=>{appearance.backName=el('backName').value.slice(0,8);applyAppearance()};
-seat.onchange=()=>{setWalking(false);arena?.setTeam?.(currentSeat,null);arena?.setFaction?.(currentSeat,null);arena?.setJersey?.(currentSeat,null);currentSeat=Number(seat.value);arena?.seat(currentSeat);applyAppearance()};
+for(const card of document.querySelectorAll('.fan-style-card'))card.onclick=()=>{appearance.style=card.dataset.style;applyAppearance()};
+el('previewTurn').onclick=()=>preview?.turn();
+el('outfit').value=appearance.outfit;
+el('outfit').onchange=()=>{
+ appearance.outfit=el('outfit').value;
+ applyAppearance();
+};
+const faceInputs=new Map();
+for(const [key,title] of Object.entries(faceFields)){
+ const label=document.createElement('label');
+ const name=document.createElement('span');
+ const input=document.createElement('input');
+ const output=document.createElement('output');
+ name.textContent=title;
+ input.type='range';
+ input.min=-100;
+ input.max=100;
+ input.value=appearance[key];
+ output.value=input.value;
+ input.oninput=()=>{
+  appearance[key]=faceValue(input.value);
+  output.value=input.value;
+  applyAppearance();
+ };
+ label.append(name,input,output);
+ el('faceControls').append(label);
+ faceInputs.set(key,{input,output});
+}
+el('resetFace').onclick=()=>{
+ for(const [key,{input,output}] of faceInputs){
+  appearance[key]=0;
+  input.value=output.value='0';
+ }
+ applyAppearance();
+};
+const editorTabs=[...document.querySelectorAll('[data-editor-view]')];
+for(const tab of editorTabs)tab.onclick=()=>{
+ const view=tab.dataset.editorView;
+ for(const item of editorTabs){
+  const selected=item===tab;
+  item.setAttribute('aria-pressed',String(selected));
+  el('avatar-'+item.dataset.editorView).hidden=!selected;
+ }
+ preview?.view(view==='face');
+};
+for(const button of document.querySelectorAll('[data-preview-action]')){
+ button.onclick=()=>{
+  if(!preview)return;
+  const action=button.dataset.previewAction;
+  preview.play(action);
+  if(action==='gas')crowd.puff(gasCue);
+ };
+}
+seat.onchange=()=>{setWalking(false);arena?.setAppearance?.(currentSeat,null);currentSeat=Number(seat.value);arena?.seat(currentSeat);applyAppearance()};
 applyAppearance();
 const panels={settings:'panel',chatToggle:'chatPanel',teamToggle:'teamPanel',statsToggle:'statsPanel'};
 for(const [button,panel] of Object.entries(panels))el(button).onclick=()=>{
@@ -91,14 +152,14 @@ for(const [button,panel] of Object.entries(panels))el(button).onclick=()=>{
  for(const name of Object.values(panels))el(name).hidden=true;
  el(panel).hidden=!open;
  if(open&&panel==='chatPanel')el('msg').focus();
- if(open&&panel==='teamPanel'&&!preview){preview=venue.initJerseyPreview?.(el('jerseyPreview'));preview?.setTeam?.(appearance.team);preview?.setFaction?.(appearance.faction);preview?.setColor(appearance.jerseyColor);preview?.setAppearance?.(appearance)}
+ if(open&&panel==='teamPanel'&&!preview){preview=venue.initJerseyPreview?.(el('jerseyPreview'));preview?.setAppearance?.(appearance)}
  if(open&&panel==='statsPanel'&&!statsStarted){statsStarted=true;import('./stats.js').then(m=>m.initStats(el('stats'))).catch(()=>{statsStarted=false;el('stats').textContent='数据面板暂时无法加载，请关闭后重试。'})}
 };
 for(const close of document.querySelectorAll('.dismiss,#close,#chatClose'))close.onclick=()=>close.closest('aside').hidden=true;
 
 let walking=false;
 function setWalking(value){
- walking=Boolean(value&&arena);arena?.walk(walking);el('walkToggle').textContent=walking?'回座观赛':'起身走动';el('walkToggle').setAttribute('aria-pressed',String(walking));el('walkTools').hidden=!walking;
+ const wasWalking=walking;walking=Boolean(value&&arena);arena?.walk(walking);if(walking!==wasWalking)react(walking?'walk':'sit');el('walkToggle').textContent=walking?'回座观赛':'起身走动';el('walkToggle').setAttribute('aria-pressed',String(walking));el('walkTools').hidden=!walking;
 }
 el('walkToggle').onclick=()=>setWalking(!walking);
 for(const button of el('walkTools').querySelectorAll('button')){
@@ -131,7 +192,7 @@ function enterArena(entry){
 el('editRoleHome').onclick=()=>{
  const panel=el('teamPanel');
  panel.classList.add('over-home');panel.hidden=false;
- if(!preview){preview=venue.initJerseyPreview?.(el('jerseyPreview'));preview?.setTeam?.(appearance.team);preview?.setFaction?.(appearance.faction);preview?.setColor(appearance.jerseyColor);preview?.setAppearance?.(appearance)}
+ if(!preview){preview=venue.initJerseyPreview?.(el('jerseyPreview'));preview?.setAppearance?.(appearance)}
  applyAppearance();
 };
 el('hostCreate').onclick=()=>{

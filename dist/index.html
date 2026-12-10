@@ -86,15 +86,49 @@
 
 <aside id="teamPanel" hidden>
   <h2>我的角色<button class="dismiss">关闭</button></h2>
-  <div id="jerseyPreview"><div id="backNameTag"></div></div>
-  <label>角色阵营
-    <select id="faction">
-      <option value="ct">反恐精英 · CT</option>
-      <option value="t">恐怖分子 · T</option>
+  <div class="avatar-editor">
+    <div class="avatar-stage">
+      <div id="jerseyPreview"></div>
+      <div class="avatar-camera">
+        <span>拖动旋转</span>
+        <button id="previewTurn" type="button">转身 180°</button>
+      </div>
+      <div class="avatar-actions" aria-label="动作试播">
+        <button type="button" data-preview-action="walk">走路</button>
+        <button type="button" data-preview-action="clap">鼓掌</button>
+        <button type="button" data-preview-action="raise">振臂</button>
+        <button type="button" data-preview-action="sit">坐下</button>
+      </div>
+      <div class="avatar-actions avatar-comedy" aria-label="搞怪互动">
+        <button type="button" data-preview-action="dance">尬舞</button>
+        <button type="button" data-preview-action="duck">头顶小黄鸭</button>
+        <button type="button" data-preview-action="carrot">胡萝卜麦克风</button>
+        <button type="button" data-preview-action="gas">放个屁</button>
+      </div>
+    </div>
+    <div class="avatar-controls">
+      <nav class="avatar-tabs" aria-label="造型编辑">
+        <button type="button" data-editor-view="style" aria-pressed="true">造型</button>
+        <button type="button" data-editor-view="outfit" aria-pressed="false">衣橱</button>
+        <button type="button" data-editor-view="face" aria-pressed="false">捏脸</button>
+      </nav>
+      <div id="avatar-style">
+  <section class="fan-styles" aria-label="卡通人物款式">
+    <div class="fan-styles-heading"><strong>卡通球迷</strong><span>选择人物模板</span></div>
+    <div id="fanStyleGrid" class="fan-style-grid">
+      <button class="fan-style-card active" type="button" data-style="fan"><span class="fan-style-art fan-style-human">☺</span><strong>普通球迷</strong><small>自定义发型与帽子</small></button>
+      <button class="fan-style-card" type="button" data-style="sheep"><span class="fan-style-art fan-style-sheep">✿</span><strong>绵羊球迷</strong><small>蓬松羊毛与小羊角</small></button>
+      <button class="fan-style-card" type="button" data-style="wolf"><span class="fan-style-art fan-style-wolf">◆</span><strong>灰狼球迷</strong><small>尖耳与灰色毛发</small></button>
+      <button class="fan-style-card" type="button" data-style="bear"><span class="fan-style-art fan-style-bear">●</span><strong>棕熊球迷</strong><small>圆耳与暖棕配色</small></button>
+      <button class="fan-style-card" type="button" data-style="sleepy"><span class="fan-style-art fan-style-sleepy">☾</span><strong>瞌睡羊球迷</strong><small>软绵羊毛与困倦表情</small></button>
+    </div>
+  </section>
+  <label>人物性别
+    <select id="gender">
+      <option value="male">男</option>
+      <option value="female">女</option>
     </select>
   </label>
-  <label>支持的主队 <select id="team"></select></label>
-  <label>队服颜色 <input id="jerseyColor" type="color" value="#ff8038"></label>
   <label>发型
     <select id="hair">
       <option value="none">无 / 光头</option>
@@ -113,7 +147,25 @@
       <option value="bucket">渔夫帽</option>
     </select>
   </label>
-  <label>背名 / ID <input id="backName" maxlength="8" placeholder="如 07 或昵称"></label>
+      </div>
+      <div id="avatar-outfit" hidden>
+        <label>服装
+          <select id="outfit">
+            <option value="jersey">短袖比赛球衣</option>
+            <option value="warmup">拉链热身服</option>
+            <option value="hoodie">连帽应援卫衣</option>
+          </select>
+        </label>
+  <label>支持的主队 <select id="team"></select></label>
+  <label>队服颜色 <input id="jerseyColor" type="color" value="#ff8038"></label>
+        <label>背名 / ID <input id="backName" maxlength="8" placeholder="如 07 或昵称"></label>
+      </div>
+      <div id="avatar-face" hidden>
+        <div id="faceControls"></div>
+        <button type="button" id="resetFace">恢复默认五官</button>
+      </div>
+    </div>
+  </div>
 </aside>
 
 <aside id="statsPanel" hidden><h2>赛事中心<button class="dismiss">关闭</button></h2><div id="stats"></div></aside>
@@ -127,13 +179,15 @@
 <footer>
   <div><small>SPECTATOR SEAT</small><label>观赛席 <select id="seat" aria-label="切换观赛席"></select></label></div>
   <div class="actions">
-    <button data-type="cheer">🙌 牛逼</button>
-    <button data-type="oooh">😮 哦哦哦</button>
+    <button data-type="sit">坐下</button>
+    <button data-type="stand">起身</button>
+    <button data-type="walk">走路</button>
     <button data-type="clap">👏 鼓掌</button>
-    <button data-type="nooo">😫 不要啊</button>
-    <button data-type="flare">🎆 烟花</button>
+    <button data-type="nooo">🙆 抱头</button>
+    <button data-type="raise">✊ 振臂</button>
+    <button data-type="throw">扔东西</button>
     <button data-type="smoke">抽烟</button>
-    <button data-type="betel">吐槟榔</button>
+    <button data-type="cheer">🙌 牛逼</button>
   </div>
   <button id="mute">观众音效 · 开</button>
 </footer>

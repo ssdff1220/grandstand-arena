@@ -35,7 +35,7 @@ export function initScene(stage,screenElement){
  for(let side of [-1,1])block(side*7.65,h+.015,z-.96,1.62,.035,.09,0xff9268,true);
  for(let c=0;c<8;c++){
  const x=(c-3.5)*1.5+(c<4?-.62:.62);seats.push({x,z,h});
- block(x,h+.53,z,1.15,.27,1,0x55354b);block(x,h+.91,z+.42,1.17,.89,.24,0x623b52);
+ block(x,h+.53,z,1.15,.27,1,0x55354b);block(x,h+.74,z+.42,1.17,.42,.24,0x623b52);
  for(let s of [-1,1])block(x+s*.61,h+.71,z,.14,.14,.9,0x242638);
  }}
  const loader=new GLTFLoader();
@@ -46,7 +46,7 @@ export function initScene(stage,screenElement){
  });
  loader.load(new URL('./assets/chair.glb',import.meta.url).href,g=>{const chair=fit(g.scene,1.35);for(const x of [-7.6,7.6]){const p=chair.clone(true);p.position.set(x,0,-6);p.rotation.y=Math.PI;world.add(p)}});
  let yaw=0,pitch=0;const pressed=new Set();cam.rotation.order='YXZ';
- let walking=false,activeSeat=35;function seat(i){activeSeat=i;walking=false;const s=seats[Math.max(0,Math.min(47,Math.floor(i)||0))];cam.position.set(s.x,s.h+1.75,s.z+.1);cam.lookAt(0,4.5,-11);yaw=cam.rotation.y;pitch=cam.rotation.x}
+ let walking=false,activeSeat=35;function seat(i){if(fans[activeSeat])fans[activeSeat].person.visible=true;activeSeat=i;walking=false;if(fans[activeSeat])fans[activeSeat].person.visible=false;const s=seats[Math.max(0,Math.min(47,Math.floor(i)||0))];cam.position.set(s.x,s.h+1.75,s.z+.1);cam.lookAt(0,4.5,-11);yaw=cam.rotation.y;pitch=cam.rotation.x}
  cam.position.set(0,4.85,11.8);cam.lookAt(0,3.8,-9);pitch=cam.rotation.x;
  let drag=null;function down(e){if(e.button===0){drag=[e.clientX,e.clientY];gl.domElement.setPointerCapture(e.pointerId)}}function move(e){if(drag){yaw-=(e.clientX-drag[0])*.004;pitch=T.MathUtils.clamp(pitch-(e.clientY-drag[1])*.004,-.9,.85);drag=[e.clientX,e.clientY]}}
  gl.domElement.onpointerdown=down;gl.domElement.onpointermove=move;gl.domElement.onpointerup=gl.domElement.onpointercancel=()=>drag=null;gl.domElement.style.touchAction='none';
@@ -57,7 +57,7 @@ export function initScene(stage,screenElement){
  const resize=new ResizeObserver(()=>{const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;gl.setSize(w,h);css.setSize(w,h);cam.aspect=w/h;cam.fov=T.MathUtils.radToDeg(2*Math.atan(Math.tan(T.MathUtils.degToRad(53/2))*Math.max(1,1.25/cam.aspect)));cam.updateProjectionMatrix()});resize.observe(stage);
 
  function passable(x,z){return Math.abs(x)<.62||Math.abs(x)>7.15||z<-3.35||z>10}
- function walk(enable){if(!enable){if(fans[activeSeat])fans[activeSeat].person.visible=true;seat(activeSeat);return}walking=true;if(fans[activeSeat])fans[activeSeat].person.visible=false;cam.position.x=0;cam.position.y=seats[activeSeat].h+1.8}
+ function walk(enable){if(!enable){seat(activeSeat);return}walking=true;if(fans[activeSeat])fans[activeSeat].person.visible=false;cam.position.x=0;cam.position.y=seats[activeSeat].h+1.8}
  function step(dir){if(!walking)return;if(dir==='left'||dir==='right'){yaw+=dir==='left'?.22:-.22;return}const n=dir==='back'?-.54:.54;const x=T.MathUtils.clamp(cam.position.x-n*Math.sin(yaw),-9,9),z=T.MathUtils.clamp(cam.position.z-n*Math.cos(yaw),-8,13);if(passable(x,cam.position.z))cam.position.x=x;if(passable(cam.position.x,z))cam.position.z=z;cam.position.y=1.8+.36*T.MathUtils.clamp(Math.floor((cam.position.z+3)/2.15),0,6)}
  const particles=[],ball=new T.SphereGeometry(1,10,8);
  function effect(type,index,self){const anchor=self?cam:fans[Number(index)]?.person;if(!anchor)return;
@@ -77,7 +77,7 @@ export function initScene(stage,screenElement){
  function render(now){const dt=Math.min((now-prev)/1000,.05);prev=now;
  const f=Number(pressed.has('w')||pressed.has('arrowup'))-Number(pressed.has('s')||pressed.has('arrowdown')),s=Number(pressed.has('d')||pressed.has('arrowright'))-Number(pressed.has('a')||pressed.has('arrowleft'));
  if(walking&&(f||s)){const ox=cam.position.x,oz=cam.position.z;cam.position.x=T.MathUtils.clamp(cam.position.x+dt*4*(s*Math.cos(yaw)-f*Math.sin(yaw)),-9,9);cam.position.z=T.MathUtils.clamp(cam.position.z+dt*4*(-f*Math.cos(yaw)-s*Math.sin(yaw)),-8,13);if(!passable(cam.position.x,oz))cam.position.x=ox;if(!passable(cam.position.x,cam.position.z))cam.position.z=oz;cam.position.y=1.8+.36*T.MathUtils.clamp(Math.floor((cam.position.z+3)/2.15),0,6)}
- cam.rotation.set(pitch,yaw,0,'YXZ');for(const {person,y,i} of fans){const v=now<(person.userData.until||0)?Math.sin(now*(person.userData.action==='clap'?.017:.009)+i):0;person.position.y=y+Math.max(0,v)*.32;person.rotation.z=v*.11}
+ cam.rotation.set(pitch,yaw,0,'YXZ');for(const {person,y} of fans){person.userData.animate?.(now);person.position.y=y+(person.userData.lift||0)}
  animateEffects(now,dt);gl.render(world,cam);css.render(cssScene,cam);frame=requestAnimationFrame(render)}frame=requestAnimationFrame(render);
- return {seat,walk,step,setTeam(index,name){fans[Number(index)]?.person.userData.setTeam?.(name)},setFaction(index,value){fans[Number(index)]?.person.userData.setFaction(value)},setJersey(index,color){fans[Number(index)]?.person.userData.setColor(color)},look(dx,dy){yaw+=dx;pitch=T.MathUtils.clamp(pitch+dy,-1.2,1.2)},react(type,index,self=false){if(type==="smoke"||type==="betel"){effect(type,index,self);return}const fan=fans.find(f=>f.i===Number(index));if(fan){fan.person.userData.action=type;fan.person.userData.until=performance.now()+2200}},dispose(){cancelAnimationFrame(frame);window.removeEventListener('keydown',key);window.removeEventListener('keyup',up);window.removeEventListener('blur',blur);resize.disconnect();gl.dispose();css.domElement.remove();gl.domElement.remove()}}
+ return {seat,walk,step,setAppearance(index,value){fans[Number(index)]?.person.userData.setAppearance?.(value)},look(dx,dy){yaw+=dx;pitch=T.MathUtils.clamp(pitch+dy,-1.2,1.2)},react(type,index,self=false){if(type==="smoke"||type==="betel"||type==="throw"){effect(type,index,self)}const fan=fans.find(f=>f.i===Number(index));if(fan){fan.person.userData.action=type;fan.person.userData.actionStart=performance.now();fan.person.userData.until=performance.now()+(type==='sit'||type==='stand'?2400:2200)}},dispose(){cancelAnimationFrame(frame);window.removeEventListener('keydown',key);window.removeEventListener('keyup',up);window.removeEventListener('blur',blur);resize.disconnect();gl.dispose();css.domElement.remove();gl.domElement.remove()}}
 }

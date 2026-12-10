@@ -70,7 +70,21 @@
 
 /* ===== 角色编辑新增 ===== */
 #jerseyPreview{position:relative}
-#backNameTag{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);background:#00000088;color:white;padding:3px 10px;border-radius:20px;font-size:12px;letter-spacing:1px;pointer-events:none}
+#previewTurn{position:absolute;right:8px;bottom:8px;padding:5px 9px;font-size:12px;background:#151923e8}
+.fan-styles{margin:16px 0 6px;padding:14px;border:1px solid #30394a;border-radius:12px;background:linear-gradient(145deg,#192231,#131923)}
+.fan-styles-heading{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:11px}
+.fan-styles-heading strong{font-size:15px}.fan-styles-heading span{font-size:11px;color:#8f9aae}
+.fan-style-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.fan-style-card{min-width:0;display:grid;grid-template-columns:42px 1fr;grid-template-rows:auto auto;align-items:center;column-gap:9px;text-align:left;padding:8px;border-color:#333c4d;background:#1a2230}
+.fan-style-card.active{border-color:#ff9b5e;background:#302832;box-shadow:0 0 0 1px #ff9b5e55}
+.fan-style-art{grid-row:1/3;width:42px;height:42px;display:grid;place-items:center;border-radius:12px;font-size:25px;color:#49372d;background:radial-gradient(circle at 50% 42%,#fff 0 30%,#f5e4c9 32% 58%,#d8c0a3 60%)}
+.fan-style-sheep{background:radial-gradient(circle,#fff 35%,#eee6dc 38% 65%,#d9c8b2 67%)}
+.fan-style-wolf{color:#38404e;background:radial-gradient(circle,#b7bbc5 35%,#858d9b 38% 65%,#606978 67%)}
+.fan-style-bear{color:#56321f;background:radial-gradient(circle,#d6a36e 35%,#98633f 38% 65%,#74472f 67%)}
+.fan-style-sleepy{color:#826244;background:radial-gradient(circle,#fff6df 35%,#f0dfbf 38% 65%,#dcc29a 67%)}
+.fan-style-card strong{font-size:12px;white-space:nowrap}.fan-style-card small{font-size:10px;color:#98a3b6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#teamPanel[data-style]:not([data-style="fan"]) label:has(#gender),#teamPanel[data-style]:not([data-style="fan"]) label:has(#hair),#teamPanel[data-style]:not([data-style="fan"]) label:has(#hairColor),#teamPanel[data-style]:not([data-style="fan"]) label:has(#hat){display:none}
+@media(max-width:650px){.fan-styles{padding:11px}.fan-style-grid{gap:6px}.fan-style-card{padding:7px;column-gap:6px}.fan-style-art{width:36px;height:36px}}
 
 /* ===== 赛事中心 ===== */
 #statsPanel{width:min(720px,96vw)}
@@ -88,3 +102,39 @@
 .event-card th,.event-card td{padding:7px 4px;border-bottom:1px solid #313848;font-size:13px}
 .event-card th{color:#b7c0d0}
 .event-empty{color:#8b94a8;padding:20px;text-align:center}
+/* Character editor */
+#teamPanel{width:min(850px,calc(100vw - 32px));max-height:calc(100dvh - 92px);padding:22px;background:#121825;border-color:#34435a}
+#teamPanel h2{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.avatar-editor{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px}
+.avatar-stage{min-width:0;align-self:start;border:1px solid #354560;border-radius:12px;overflow:hidden;background:#161f30}
+#jerseyPreview{height:clamp(350px,52vh,480px);border-radius:0;background:radial-gradient(ellipse at 50% 45%,#425779,#25334d 55%,#1a2437)}
+#jerseyPreview canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#jerseyPreview canvas:active{cursor:grabbing}
+#jerseyPreview canvas:focus-visible{outline:2px solid #ffc584;outline-offset:-3px}
+.avatar-camera,.avatar-actions{display:flex;align-items:center;gap:7px;padding:9px 10px}
+.avatar-camera{justify-content:space-between;font-size:12px;color:#b5c5dc}
+.avatar-actions{border-top:1px solid #354560}
+.avatar-actions button{flex:1}
+.avatar-comedy{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));background:#202438}
+.avatar-comedy button{color:#ffdbad;background:#282d44}
+.avatar-actions button,#previewTurn,#resetFace{font-size:13px;padding:6px 8px}
+#previewTurn{position:static}
+.avatar-controls{min-width:0}
+.avatar-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:4px;border:1px solid #34435a;border-radius:10px;background:#0d1420;margin-bottom:14px}
+.avatar-tabs button{background:transparent;border-color:transparent;font-size:14px;color:#bfccde}
+.avatar-tabs button[aria-pressed=true]{color:#171b24;background:#ffbd81;border-color:#ffbd81;font-weight:700}
+.avatar-controls label{gap:9px;font-size:14px}
+.avatar-controls label :is(select,input){max-width:60%;min-width:0}
+.avatar-controls input:not([type=range]){background:#1c2639;color:#f2f5fa;border:1px solid #3a4a64;border-radius:6px;padding:6px}
+.avatar-controls input[type=color]{width:52px;min-height:32px}
+#teamPanel #faceControls label{display:grid;grid-template-columns:74px minmax(0,1fr) 3ch}
+#faceControls input[type=range]{max-width:none;width:100%;accent-color:#ffb477}
+#faceControls output{text-align:right;font-variant-numeric:tabular-nums;color:#b8cade}
+#resetFace{margin-top:12px}
+.fan-styles{margin-top:0}
+@media(max-width:720px){
+ #teamPanel{right:8px;top:65px;width:calc(100vw - 16px);padding:13px;max-height:calc(100dvh - 76px)}
+ .avatar-editor{grid-template-columns:1fr;gap:12px}
+ #jerseyPreview{height:clamp(190px,29dvh,310px)}
+ .avatar-camera,.avatar-actions{padding-block:5px}
+}
