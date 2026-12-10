@@ -1,5 +1,5 @@
 import {teams, teamGroups, teamKit} from './team-kits.mjs';
-import {avatarOptions, faceFields, faceValue, gasCue} from './avatar-options.mjs';
+import {avatarOptions, faceFields, faceValue, gasCue, hasFixedAppearance} from './avatar-options.mjs';
 import * as venue from './scene.js';
 import {initCrowd} from './crowd.js';
 import {initMedia} from './media.js';
@@ -51,7 +51,7 @@ for(const [region,entries] of Object.entries(teamGroups)){
 }
 // ===== 角色外观（6号 · 角色编辑；数据格式供 2号 人物模型读取） =====
 // window.ARENA_APPEARANCE = {
-//   gender:'male'|'female', style:'fan'|'sheep'|'wolf'|'bear'|'sleepy', team:'自由配色'|队伍名, jerseyColor:'#rrggbb',
+//   gender:'male'|'female', style:角色模板, team:'自由配色'|队伍名, jerseyColor:'#rrggbb',
 //   hair:'none'|'buzz'|'short'|'long'|'spiky', hairColor:'#rrggbb',
 //   hat:'none'|'cap'|'beanie'|'bucket', backName:'≤8字符'
 // }
@@ -63,7 +63,6 @@ if(!/^#[0-9a-f]{6}$/i.test(appearance.jerseyColor))appearance.jerseyColor=teams[
 try{const saved=JSON.parse(localStorage.getItem(APPEARANCE_KEY)||'null');if(saved&&typeof saved==='object')appearance={...appearance,...saved}}catch{}
 Object.assign(appearance,avatarOptions(appearance));
 appearance.gender=appearance.gender==='female'?'female':'male';
-appearance.style=['fan','sheep','wolf','bear','sleepy'].includes(appearance.style)?appearance.style:'fan';
 if(!Object.hasOwn(teams,appearance.team))appearance.team='自由配色';
 if(!/^#[0-9a-f]{6}$/i.test(appearance.jerseyColor))appearance.jerseyColor=teams[appearance.team];
 appearance.hair=['none','buzz','short','long','spiky'].includes(appearance.hair)?appearance.hair:'short';
@@ -76,8 +75,9 @@ function applyAppearance(){
  el('outfit').options[0].textContent=kit.sport==='basketball'?'无袖比赛球衣':kit.team==='T1'?'战队比赛夹克':'短袖比赛球衣';
  el('teamPanel').dataset.style=appearance.style;
  document.querySelectorAll('.fan-style-card').forEach(card=>card.classList.toggle('active',card.dataset.style===appearance.style));
-
-
+ const fixed=hasFixedAppearance(appearance.style);
+ document.querySelector('.avatar-tabs').hidden=fixed;
+ if(fixed&&el('avatar-style').hidden)selectEditorView('style');
  arena?.setAppearance?.(currentSeat,appearance);
  preview?.setAppearance?.(appearance);
  saveAppearance();
@@ -127,15 +127,15 @@ el('resetFace').onclick=()=>{
  applyAppearance();
 };
 const editorTabs=[...document.querySelectorAll('[data-editor-view]')];
-for(const tab of editorTabs)tab.onclick=()=>{
- const view=tab.dataset.editorView;
+function selectEditorView(view){
  for(const item of editorTabs){
-  const selected=item===tab;
+  const selected=item.dataset.editorView===view;
   item.setAttribute('aria-pressed',String(selected));
   el('avatar-'+item.dataset.editorView).hidden=!selected;
  }
  preview?.view(view==='face');
-};
+}
+for(const tab of editorTabs)tab.onclick=()=>selectEditorView(tab.dataset.editorView);
 for(const button of document.querySelectorAll('[data-preview-action]')){
  button.onclick=()=>{
   if(!preview)return;

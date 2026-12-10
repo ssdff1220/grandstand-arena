@@ -202,5 +202,5 @@ export function makeBody(parent, skin) {
    arms[1].shoulder.rotation.z=.19;
   }
  }
- return {torso,dress,pose,rightHand:arms[1].elbow};
+ return {body,torso,dress,pose,arms,legs,rightHand:arms[1].elbow};
 }

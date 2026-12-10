@@ -1,5 +1,9 @@
 export const gasCue=.16;
 
+const fixedStyles=['faker-squirrel','theshy-goat','milk-dragon'];
+const avatarStyles=['fan','sheep','wolf','bear','sleepy',...fixedStyles];
+export const hasFixedAppearance=style=>fixedStyles.includes(style);
+
 export const outfits = ['jersey', 'warmup', 'hoodie'];
 export const faceFields = {
  faceWidth: '脸型宽度',
@@ -17,6 +21,7 @@ export function faceValue(value) {
 
 export function avatarOptions(data) {
  return {
+  style: avatarStyles.includes(data?.style)?data.style:'fan',
   outfit: outfits.includes(data?.outfit) ? data.outfit : 'jersey',
   ...Object.fromEntries(Object.keys(faceFields).map(key => [key, faceValue(data?.[key])]))
  };

@@ -2,6 +2,7 @@ import * as T from './vendor/three.js';
 import {avatarOptions, gasCue} from './avatar-options.mjs';
 import {ellipsoid, fabric, makeBody, pivot} from './avatar-body.js';
 import {makeHead} from './avatar-head.js';
+import {makeMascots} from './avatar-mascots.js';
 import {teamKit} from './team-kits.mjs';
 import {fabricMap, kitBack, kitFront, paintFront} from './kit-art.js';
 import {kitLogoFiles} from './kit-logo-files.mjs';
@@ -45,6 +46,7 @@ export function supporter(index){
  const skin=fabric('#e2ad89');
  const body=makeBody(group,skin);
  const face=makeHead(body.torso,skin);
+ const mascots=makeMascots(group,body);
  let props;
  const crestMaterial=new T.MeshBasicMaterial({transparent:true,depthWrite:false});
  const crestMesh=new T.Mesh(new T.PlaneGeometry(.385,.316),crestMaterial);
@@ -59,6 +61,8 @@ export function supporter(index){
  let printKey, currentTeam, fabricKey, texture, privateTexture;
  function setAppearance(value) {
   const data={...value,...avatarOptions(value)};
+  body.body.visible=!mascots.select(data.style);
+  if(!body.body.visible)return;
   const kit=teamKit(data.team||club);
   const color=/^#[0-9a-f]{6}$/i.test(data.jerseyColor)?data.jerseyColor:kit.color||defaultColor;
   const animal=data.style&&data.style!=='fan';
@@ -104,13 +108,14 @@ export function supporter(index){
   if(action==='sit')stand=1-edge;
   if(preview&&action!=='sit')stand=1;
   body.pose(action,strength,elapsed,stand);
+  mascots.pose(action,strength,elapsed,stand);
   face.head.rotation.x=action==='nooo'?.24*strength:0;
   face.head.rotation.z=action==='walk'?Math.sin(elapsed*10)*.055*strength:0;
   if(preview){
-   face.express(action,strength,elapsed);
+   if(body.body.visible)face.express(action,strength,elapsed);
    face.head.rotation.y=action==='dance'?Math.sin(elapsed*7)*.29*strength:0;
-   if(!props)props=makePreviewProps(group,face.head,body.rightHand);
-   props(action,strength,elapsed);
+   if(!props)props=makePreviewProps(group);
+   props(action,strength,elapsed,mascots.anchors()??{head:face.head,hand:body.rightHand});
   }
  }
  group.userData.setAppearance=setAppearance;
@@ -119,16 +124,16 @@ export function supporter(index){
  return group;
 }
 
-function makePreviewProps(model,head,hand){
+function makePreviewProps(model){
  const yellow=fabric('#ffce36'), orange=fabric('#fa7026'), green=fabric('#55a630');
- const duck=pivot(head,0,.29,0);
+ const duck=pivot(model,0,.29,0);
  ellipsoid(duck,yellow,0,0,0,.103,.065,.089);
  ellipsoid(duck,yellow,0,.063,.048,.059,.055,.057);
  ellipsoid(duck,orange,0,.057,.1,.048,.018,.031);
  for(const side of [-1,1]){
   ellipsoid(duck,fabric('#232338'),side*.026,.076,.091,.009,.01,.007);
  }
- const carrot=pivot(hand,0,-.229,.063);
+ const carrot=pivot(model,0,-.229,.063);
  carrot.rotation.x=Math.PI/2;
  const root=ellipsoid(carrot,orange,0,0,0,1,1,1,new T.ConeGeometry(.048,.22,20));
  root.rotation.z=Math.PI;
@@ -154,11 +159,14 @@ function makePreviewProps(model,head,hand){
   cloud.add(puff);
   return puff;
  });
- return (action,strength,time)=>{
+ return (action,strength,time,{head,hand,duckHeight=.28,grip=-.229})=>{
+  if(duck.parent!==head)head.add(duck);
+  if(carrot.parent!==hand)hand.add(carrot);
   duck.visible=action==='duck'&&strength>.01;
-  duck.position.y=.28+Math.abs(Math.sin(time*9))*.08*strength;
+  duck.position.y=duckHeight+Math.abs(Math.sin(time*9))*.08*strength;
   duck.rotation.z=Math.sin(time*15)*.44*strength;
   carrot.visible=action==='carrot'&&strength>.01;
+  carrot.position.y=grip;
   carrot.scale.setScalar(1-.27*Math.min(1,time/1.75));
   cloud.visible=action==='gas';
   if(cloud.visible) for(const [index,puff] of puffs.entries()){

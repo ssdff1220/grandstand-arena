@@ -82,6 +82,9 @@
 .fan-style-wolf{color:#38404e;background:radial-gradient(circle,#b7bbc5 35%,#858d9b 38% 65%,#606978 67%)}
 .fan-style-bear{color:#56321f;background:radial-gradient(circle,#d6a36e 35%,#98633f 38% 65%,#74472f 67%)}
 .fan-style-sleepy{color:#826244;background:radial-gradient(circle,#fff6df 35%,#f0dfbf 38% 65%,#dcc29a 67%)}
+.fan-style-squirrel{color:#372b40;background:linear-gradient(145deg,#ead5d5,#a58a9d)}
+.fan-style-goat{color:#fff0e9;background:linear-gradient(145deg,#ad263d,#38223a)}
+.fan-style-dragon{color:#527538;background:linear-gradient(145deg,#ffe499,#f8a32d)}
 .fan-style-card strong{font-size:12px;white-space:nowrap}.fan-style-card small{font-size:10px;color:#98a3b6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #teamPanel[data-style]:not([data-style="fan"]) label:has(#gender),#teamPanel[data-style]:not([data-style="fan"]) label:has(#hair),#teamPanel[data-style]:not([data-style="fan"]) label:has(#hairColor),#teamPanel[data-style]:not([data-style="fan"]) label:has(#hat){display:none}
 @media(max-width:650px){.fan-styles{padding:11px}.fan-style-grid{gap:6px}.fan-style-card{padding:7px;column-gap:6px}.fan-style-art{width:36px;height:36px}}
@@ -123,6 +126,7 @@
 .avatar-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:4px;border:1px solid #34435a;border-radius:10px;background:#0d1420;margin-bottom:14px}
 .avatar-tabs button{background:transparent;border-color:transparent;font-size:14px;color:#bfccde}
 .avatar-tabs button[aria-pressed=true]{color:#171b24;background:#ffbd81;border-color:#ffbd81;font-weight:700}
+.avatar-tabs[hidden]{display:none}
 .avatar-controls label{gap:9px;font-size:14px}
 .avatar-controls label :is(select,input){max-width:60%;min-width:0}
 .avatar-controls input:not([type=range]){background:#1c2639;color:#f2f5fa;border:1px solid #3a4a64;border-radius:6px;padding:6px}
