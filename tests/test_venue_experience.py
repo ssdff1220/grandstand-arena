@@ -1,0 +1,196 @@
+import os
+
+import pytest
+from playwright.sync_api import expect, sync_playwright
+
+
+URL = os.getenv("VENUE_TEST_URL", "http://127.0.0.1:4173")
+WEBGL_ARGS = ["--enable-webgl", "--ignore-gpu-blocklist"]
+
+
+def open_venue(page):
+    page.goto(URL, wait_until="domcontentloaded")
+    expect(page.locator("#presence")).to_have_text("1 / 6 人", timeout=8000)
+
+
+def choose_seat(page, label):
+    page.get_by_role("button", name="座位图").click()
+    seat = page.locator(f'button[data-seat="{label}"]')
+    expect(seat).to_have_attribute("data-state", "available")
+    seat.click()
+    expect(page.locator("#seatStatus")).to_have_text(f"正在前往 {label}")
+
+
+def walk_until(page, key, axis, target, sign):
+    page.keyboard.down(key)
+    try:
+        page.wait_for_function(
+            """({axis, target, sign}) => {
+                const position = document.querySelector('#seatStatus').dataset.playerPosition;
+                return Number(position.split(',')[axis]) * sign >= target * sign;
+            }""",
+            arg={"axis": axis, "target": target, "sign": sign},
+            timeout=6500,
+        )
+    finally:
+        page.keyboard.up(key)
+
+
+@pytest.mark.parametrize("capacity,side_x,row_z,seat_x,label", [
+    (6, 2.5, 1.82, 1.5, "C05"),
+    (16, -4.25, 5.58, -3.05, "D03"),
+])
+def test_manual_walk_via_side_aisle_then_sit_without_opening_map(capacity, side_x, row_z, seat_x, label):
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(headless=True, args=WEBGL_ARGS)
+        page = browser.new_page(viewport={"width": 1000, "height": 750})
+        open_venue(page)
+        page.get_by_label("房间人数上限").select_option(str(capacity))
+        expect(page.locator("#presence")).to_have_text(f"1 / {capacity} 人")
+        page.get_by_role("button", name="从入口进入").click()
+        expect(page.locator("#seatStatus")).to_have_text("在过道")
+
+        right = side_x > 0
+        walk_until(page, "d" if right else "a", 0, side_x, 1 if right else -1)
+        walk_until(page, "w", 1, row_z, -1)
+        walk_until(page, "a" if right else "d", 0, seat_x, -1 if right else 1)
+        sit = page.get_by_role("button", name=f"坐下 · {label}", exact=True)
+        expect(sit).to_be_visible()
+        sit.click()
+        expect(page.locator("#seatStatus")).to_have_text(f"{label} · 已入座")
+        expect(page.get_by_role("dialog")).to_be_hidden()
+
+        page.get_by_role("button", name="离座", exact=True).click()
+        expect(sit).to_be_visible()
+        expect(page.locator("#seatStatus")).to_have_text("在过道")
+        browser.close()
+
+
+def test_clicking_each_row_in_the_large_room_follows_the_aisle_then_sits():
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(headless=True, args=WEBGL_ARGS)
+        page = browser.new_page(viewport={"width": 1365, "height": 900})
+        open_venue(page)
+        page.get_by_label("房间人数上限").select_option("16")
+        expect(page.locator("#presence")).to_have_text("1 / 16 人")
+        expect(page.locator("#stage")).to_have_attribute("data-room-width", "19.6")
+        expect(page.locator("#stage")).to_have_attribute("data-room-depth", "33.55")
+        expect(page.locator("#stage")).to_have_attribute("data-visible-players", "0")
+
+        for seat in ("B05", "C04", "D04", "E05"):
+            choose_seat(page, seat)
+            expect(page.locator("#seatStatus")).to_have_text(f"{seat} · 已入座", timeout=18000)
+
+        page.get_by_label("房间人数上限").select_option("6")
+        expect(page.locator("#presence")).to_have_text("1 / 6 人")
+        for seat in ("B04", "C05", "D04"):
+            choose_seat(page, seat)
+            expect(page.locator("#seatStatus")).to_have_text(f"{seat} · 已入座", timeout=18000)
+
+        page.get_by_role("button", name="离座", exact=True).click()
+        expect(page.locator("#seatStatus")).to_have_text("在过道")
+        x, z = map(float, page.locator("#seatStatus").get_attribute("data-player-position").split(","))
+        assert abs(x + 1.15) <= 0.15
+        assert abs(z - 3.75) <= 0.15
+        browser.close()
+
+
+def test_view_follow_can_be_disabled_and_seat_map_fits_a_phone():
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(headless=True, args=WEBGL_ARGS)
+        page = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True)
+        page_errors = []
+        page.on("pageerror", lambda error: page_errors.append(str(error)))
+        open_venue(page)
+        camera_transform = "document.querySelector('#screen').parentElement.style.transform"
+        page.wait_for_function(camera_transform)
+        canvas = page.locator("#stage > canvas")
+        bounds = canvas.bounding_box()
+        x = bounds["x"] + bounds["width"] * 0.18
+        y = bounds["y"] + bounds["height"] * 0.42
+
+        def move_mouse():
+            page.mouse.move(x, y)
+            page.mouse.move(x + 70, y + 28, steps=6)
+
+        follow = page.get_by_role("button", name="视野跟随", exact=True)
+        expect(follow).to_have_attribute("aria-pressed", "true")
+        initial_view = page.evaluate(camera_transform)
+        move_mouse()
+        page.wait_for_function(f"initial => {camera_transform} !== initial", arg=initial_view)
+
+        follow.click()
+        expect(follow).to_have_attribute("aria-pressed", "false")
+        fixed_view = page.evaluate(camera_transform)
+        move_mouse()
+        assert page.evaluate(f"async () => {{await new Promise(requestAnimationFrame); return {camera_transform};}}") == fixed_view
+
+        page.reload(wait_until="domcontentloaded")
+        expect(follow).to_have_attribute("aria-pressed", "false")
+        follow.click()
+        expect(follow).to_have_attribute("aria-pressed", "true")
+        page.wait_for_function(camera_transform)
+        initial_view = page.evaluate(camera_transform)
+        move_mouse()
+        page.wait_for_function(f"initial => {camera_transform} !== initial", arg=initial_view)
+        expect(page.locator("#presence")).to_have_text("1 / 6 人")
+
+        capacity = page.get_by_label("房间人数上限")
+        expect(capacity).to_be_visible()
+        assert capacity.bounding_box()["x"] + capacity.bounding_box()["width"] <= 390
+        page.get_by_role("button", name="座位图").click()
+        panel = page.get_by_role("dialog", name="座位图")
+        expect(panel.locator("button[data-seat]")).to_have_count(6)
+        row = panel.locator(".seat-map-row").first
+        expect(row.locator(".seat-map-aisle")).to_have_count(1)
+        expect(row.locator(".seat-map-row-label")).to_have_attribute("aria-label", "B排")
+        assert row.locator('button[data-seat="B05"]').evaluate("node => node.previousElementSibling.className") == "seat-map-aisle"
+        assert panel.bounding_box()["width"] <= 390
+        last = panel.locator('button[data-seat="D05"]')
+        assert last.bounding_box()["x"] + last.bounding_box()["width"] <= 390
+        assert not page_errors, page_errors
+        browser.close()
+
+
+def test_two_viewers_see_occupancy_and_can_switch_room_capacity():
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(headless=True, args=WEBGL_ARGS)
+        first = browser.new_page(viewport={"width": 1000, "height": 750})
+        second = browser.new_page(viewport={"width": 1000, "height": 750})
+        open_venue(first)
+        first.wait_for_timeout(500)
+        expect(first.locator("#stage")).to_have_attribute("data-visible-players", "0")
+        second.goto(URL, wait_until="domcontentloaded")
+        expect(second.locator("#presence")).to_have_text("2 / 6 人", timeout=8000)
+        capacity = second.get_by_label("房间人数上限")
+        expect(capacity).to_be_visible()
+        expect(capacity).to_have_value("6")
+        expect(capacity.locator("option")).to_have_text(["6 人房", "16 人房"])
+
+        choose_seat(first, "D04")
+        second.get_by_role("button", name="座位图").click()
+        expect(second.locator("#seatMap button[data-seat]")).to_have_count(6)
+        seat = second.locator('button[data-seat="D04"]')
+        expect(seat).to_have_attribute("data-state", "reserved")
+        seat.click()
+        expect(second.get_by_role("dialog")).to_be_visible()
+        expect(second.locator("#seatMapDetails")).to_contain_text("观众 1")
+        expect(first.locator("#seatStatus")).to_have_text("D04 · 已入座", timeout=18000)
+        expect(seat).to_have_attribute("data-state", "occupied")
+        expect(second.locator("#stage")).to_have_attribute("data-visible-players", "1")
+        seat.click()
+        expect(second.locator("#seatMapDetails")).to_contain_text("已入座")
+
+        second.get_by_role("button", name="关闭座位图").click()
+        capacity.select_option("16")
+        expect(second.locator("#presence")).to_have_text("1 / 16 人")
+        expect(first.locator("#presence")).to_have_text("1 / 6 人")
+        expect(first.locator("#stage")).to_have_attribute("data-room-width", "11.2")
+        expect(second.locator("#stage")).to_have_attribute("data-room-width", "19.6")
+        expect(first.locator("#stage")).to_have_attribute("data-room-depth", "25.3")
+        second.get_by_role("button", name="座位图").click()
+        expect(second.locator("#seatMap button[data-seat]")).to_have_count(16)
+        expect(second.locator('button[data-seat="E06"]')).to_be_enabled()
+        expect(seat).to_have_attribute("data-state", "available")
+        expect(second.locator("#stage")).to_have_attribute("data-visible-players", "0")
+        browser.close()

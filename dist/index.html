@@ -1,8 +1,41 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>看台 · 直播竞技场</title><link rel="stylesheet" href="ui.css"><body>
-<header><div class="brand"><i>◩</i> 看台 <small>GRANDSTAND</small></div><span id="presence">直播竞技场</span><button id="castNow">投屏</button><button id="teamToggle">主队</button><button id="statsToggle">比赛数据</button><button id="chatToggle">聊天</button><button id="settings">登录 / 直播源</button><button id="full">全屏</button></header>
+<header><div class="brand"><i>◩</i> 看台 <small>GRANDSTAND</small></div><button id="castNow">投屏</button><button id="mouseLookToggle" type="button" aria-label="视野跟随" aria-pressed="true">视野跟随 · 开</button><button id="teamToggle">主队</button><button id="statsToggle">比赛数据</button><button id="chatToggle">聊天</button><button id="settings">登录 / 直播源</button><button id="full">全屏</button></header>
 <main id="stage" aria-label="互动竞技场"><div id="screen"></div></main><div id="effects"></div>
 <aside id="teamPanel" hidden><h2>我的角色<button class="dismiss">关闭</button></h2><div id="jerseyPreview"></div><label>角色阵营 <select id="faction"><option value="ct">反恐精英 · CT</option><option value="t">恐怖分子 · T</option></select></label><label>支持的主队 <select id="team"></select></label><label>队服颜色 <input id="jerseyColor" type="color" value="#ff8038"></label></aside>
 <aside id="statsPanel" hidden><h2>比赛数据<button class="dismiss">关闭</button></h2><div id="stats"></div></aside>
 <aside id="panel" hidden><h2>直播源<button id="close">关闭</button></h2><div id="sources"></div></aside>
-<aside id="chatPanel" hidden><h2>看台聊天<button id="chatClose">关闭</button></h2><ol id="messages" aria-live="polite"></ol><form id="chatForm"><input id="msg" maxlength="120" required placeholder="说点什么…" aria-label="聊天内容"><button>发送</button></form></aside><nav id="memes" aria-label="快捷弹幕"><button id="danmuToggle" aria-pressed="true">弹幕 · 开</button><button id="morePhrases">换一组</button></nav><div id="walking"><button id="walkToggle" aria-pressed="false">起身走动</button><span id="walkTools" hidden><button data-step="forward">前进</button><button data-step="back">后退</button><button data-step="left">左转</button><button data-step="right">右转</button></span></div><div id="look" aria-label="转动视角"><button aria-label="向左看">◀</button><button aria-label="向上看">▲</button><button aria-label="向下看">▼</button><button aria-label="向右看">▶</button></div><footer><div><small>SPECTATOR SEAT</small><label>观赛席 <select id="seat" aria-label="切换观赛席"></select></label></div><div class="actions"><button data-type="cheer">🙌 牛逼</button><button data-type="oooh">😮 哦哦哦</button><button data-type="clap">👏 鼓掌</button><button data-type="nooo">😫 不要啊</button><button data-type="flare">🎆 烟花</button><button data-type="smoke">抽烟</button><button data-type="betel">吐槟榔</button></div><button id="mute">观众音效 · 开</button></footer>
+<aside id="chatPanel" hidden><h2>看台聊天<button id="chatClose">关闭</button></h2><ol id="messages" aria-live="polite"></ol><form id="chatForm"><input id="msg" maxlength="120" required placeholder="说点什么…" aria-label="聊天内容"><button>发送</button></form></aside>
+<dialog id="seatMap" aria-labelledby="seatMapTitle" aria-describedby="seatMapDetails">
+  <div class="seat-map-heading">
+    <h2 id="seatMapTitle">座位图</h2>
+    <button type="button" id="closeSeatMap" aria-label="关闭座位图">关闭</button>
+  </div>
+  <div class="seat-map-room">
+    <span id="seatMapRoom"></span>
+    <button type="button" id="retryRoom" hidden>重新加入</button>
+  </div>
+  <div class="seat-map-screen">银幕</div>
+  <div id="seatMapRows" aria-label="影厅座位"></div>
+  <ul class="seat-map-legend" aria-label="座位状态">
+    <li data-state="available">空座</li><li data-state="reserved">前往中</li><li data-state="occupied">已占用</li><li data-state="mine">我的座位</li>
+  </ul>
+  <p id="seatMapDetails" role="status">点空座自动入座</p>
+</dialog>
+<nav id="memes" aria-label="快捷弹幕"><button id="danmuToggle" aria-pressed="true">弹幕 · 开</button><button id="morePhrases">换一组</button></nav>
+<div id="walking"><button id="walkToggle" type="button">从入口进入</button><span id="walkTools" hidden><button data-step="forward">前进</button><button data-step="back">后退</button><button data-step="left">左移</button><button data-step="right">右移</button></span></div>
+<div id="look" aria-label="转动视角"><button aria-label="向左看">◀</button><button aria-label="向上看">▲</button><button aria-label="向下看">▼</button><button aria-label="向右看">▶</button></div>
+<footer>
+  <div class="venue-footer-controls">
+    <div>
+      <select id="roomCapacity" aria-label="房间人数上限"></select>
+      <small id="presence" role="status">正在连接房间</small>
+    </div>
+    <div>
+      <button id="openSeatMap" type="button" aria-haspopup="dialog">座位图</button>
+      <small id="seatStatus" role="status">在入口</small>
+    </div>
+  </div>
+  <div class="actions"><button data-type="cheer">🙌 牛逼</button><button data-type="oooh">😮 哦哦哦</button><button data-type="clap">👏 鼓掌</button><button data-type="nooo">😫 不要啊</button><button data-type="flare">🎆 烟花</button><button data-type="smoke">抽烟</button><button data-type="betel">吐槟榔</button></div>
+  <button id="mute">观众音效 · 开</button>
+</footer>
 <script type="module" src="app.js"></script></body></html>

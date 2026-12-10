@@ -1,0 +1,17 @@
+Movie Theatre Environment
+Author: mikeyobright
+Source: https://sketchfab.com/3d-models/movie-theatre-environment-d8f337bc3efb4bf2aaae271962563700
+License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+Status: selected for future integration.
+
+Cinema Seat
+Author: Connor Wassall
+Source: https://sketchfab.com/3d-models/cinema-seat-6c44adbc299c4f8ab45e9913d58cfcba
+License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+Status: selected for future integration.
+
+Modular Sci-Fi MegaKit
+Author: Quaternius
+Source: https://quaternius.com/packs/modularscifimegakit.html
+License: Creative Commons Zero 1.0 Universal (CC0)
+Project changes: selected glTF parts use shared texture paths.
