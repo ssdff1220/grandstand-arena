@@ -19,7 +19,7 @@ function receive(kind,data){if(kind==='reaction'){if(data.id!==id && Number(data
 if(channel)channel.onmessage=e=>{if(!shared)receive(e.data.kind,e.data.data)};
 function send(kind,data){data.id=id;receive(kind,data);if(shared){fetch('/arena-'+(kind==='chat'?'chat':'react')+'?'+new URLSearchParams(data),{method:'POST'}).catch(console.warn)}else channel?.postMessage({kind,data})}
 fetch('/arena-mode').then(r=>r.text()).then(mode=>{if(mode!=='shared')return;const stream=new EventSource('/arena-events');stream.onopen=()=>shared=true;stream.onerror=()=>{shared=false;el('presence').textContent='正在重连'};stream.addEventListener('audience',e=>el('presence').textContent=e.data+' 人在场');for(const kind of ['chat','reaction'])stream.addEventListener(kind,e=>{const data=JSON.parse(e.data);if(data.id!==id)receive(kind,data)})}).catch(()=>{});
-function react(type){if(Date.now()-last<350)return;last=Date.now();send('reaction',{type,seat:seat.value,jersey,faction,team:el('team').value})}
+function react(type){if(Date.now()-last<350)return;last=Date.now();send('reaction',{type,seat:seat.value,jersey:appearance.jerseyColor,faction:appearance.faction,team:appearance.team})}
 const buttons=[...document.querySelectorAll('[data-type]')];for(const b of buttons)b.onclick=()=>react(b.dataset.type);
 el('chatForm').onsubmit=e=>{e.preventDefault();const message=el('msg').value.trim();if(message)send('chat',{message});el('msg').value=''};
 el('mute').onclick=()=>{muted=!muted;crowd.mute(muted);el('mute').textContent='观众音效 · '+(muted?'关':'开')};
@@ -53,27 +53,45 @@ for(const [region,entries] of Object.entries(teamGroups)){
  for(const name of Object.keys(entries))group.append(new Option(name,name));
  el('team').append(group)
 }
-let favorite=readPreference('arena.team','自由配色');
-if(!Object.hasOwn(teams,favorite))favorite='自由配色';
-el('team').value=favorite;
-let jersey=readPreference('arena.jersey',teams[favorite]);
-if(!/^#[0-9a-f]{6}$/i.test(jersey))jersey=teams[favorite];
-el('jerseyColor').value=jersey;
-let faction=readPreference('arena.faction','ct')==='t'?'t':'ct';
-el('faction').value=faction;
-el('faction').onchange=()=>{faction=el('faction').value;savePreference('arena.faction',faction);applyJersey()};
+// ===== 角色外观（6号 · 角色编辑；数据格式供 2号 人物模型读取） =====
+// window.ARENA_APPEARANCE = {
+//   faction:'ct'|'t', team:'自由配色'|队伍名, jerseyColor:'#rrggbb',
+//   hair:'none'|'buzz'|'short'|'long'|'spiky', hairColor:'#rrggbb',
+//   hat:'none'|'cap'|'beanie'|'bucket', backName:'≤8字符'
+// }
+const APPEARANCE_KEY='arena.appearance';
 let preview,currentSeat=Number(seat.value),statsStarted=false;
-function applyJersey(){arena?.setTeam?.(currentSeat,el('team').value);preview?.setTeam?.(el('team').value);arena?.setFaction?.(currentSeat,faction);preview?.setFaction?.(faction);arena?.setJersey?.(currentSeat,jersey);preview?.setColor(jersey);savePreference('arena.jersey',jersey);savePreference('arena.team',el('team').value)}
-el('jerseyColor').oninput=e=>{jersey=e.target.value;applyJersey()};
-el('team').onchange=e=>{jersey=teams[e.target.value];el('jerseyColor').value=jersey;applyJersey()};
-seat.onchange=()=>{setWalking(false);arena?.setTeam?.(currentSeat,null);arena?.setFaction?.(currentSeat,null);arena?.setJersey?.(currentSeat,null);currentSeat=Number(seat.value);arena?.seat(currentSeat);applyJersey()};applyJersey();
+let appearance={faction:readPreference('arena.faction','ct')==='t'?'t':'ct',team:readPreference('arena.team','自由配色'),jerseyColor:readPreference('arena.jersey',teams['自由配色']),hair:'none',hairColor:'#1a1a1a',hat:'none',backName:''};
+if(!Object.hasOwn(teams,appearance.team))appearance.team='自由配色';
+if(!/^#[0-9a-f]{6}$/i.test(appearance.jerseyColor))appearance.jerseyColor=teams[appearance.team];
+try{const saved=JSON.parse(localStorage.getItem(APPEARANCE_KEY)||'null');if(saved&&typeof saved==='object')appearance={...appearance,...saved}}catch{}
+function saveAppearance(){try{localStorage.setItem(APPEARANCE_KEY,JSON.stringify(appearance))}catch{};window.ARENA_APPEARANCE={...appearance}}
+function applyAppearance(){
+ arena?.setTeam?.(currentSeat,appearance.team);preview?.setTeam?.(appearance.team);
+ arena?.setFaction?.(currentSeat,appearance.faction);preview?.setFaction?.(appearance.faction);
+ arena?.setJersey?.(currentSeat,appearance.jerseyColor);preview?.setColor(appearance.jerseyColor);
+ preview?.setAppearance?.(appearance);
+ el('backNameTag').textContent=appearance.backName||'背名未设置';
+ saveAppearance();
+}
+el('faction').value=appearance.faction;el('team').value=appearance.team;el('jerseyColor').value=appearance.jerseyColor;
+el('hair').value=appearance.hair;el('hairColor').value=appearance.hairColor;el('hat').value=appearance.hat;el('backName').value=appearance.backName;
+el('faction').onchange=()=>{appearance.faction=el('faction').value;applyAppearance()};
+el('team').onchange=()=>{appearance.team=el('team').value;appearance.jerseyColor=teams[el('team').value];el('jerseyColor').value=appearance.jerseyColor;applyAppearance()};
+el('jerseyColor').oninput=()=>{appearance.jerseyColor=el('jerseyColor').value;applyAppearance()};
+el('hair').onchange=()=>{appearance.hair=el('hair').value;applyAppearance()};
+el('hairColor').oninput=()=>{appearance.hairColor=el('hairColor').value;applyAppearance()};
+el('hat').onchange=()=>{appearance.hat=el('hat').value;applyAppearance()};
+el('backName').oninput=()=>{appearance.backName=el('backName').value.slice(0,8);applyAppearance()};
+seat.onchange=()=>{setWalking(false);arena?.setTeam?.(currentSeat,null);arena?.setFaction?.(currentSeat,null);arena?.setJersey?.(currentSeat,null);currentSeat=Number(seat.value);arena?.seat(currentSeat);applyAppearance()};
+applyAppearance();
 const panels={settings:'panel',chatToggle:'chatPanel',teamToggle:'teamPanel',statsToggle:'statsPanel'};
 for(const [button,panel] of Object.entries(panels))el(button).onclick=()=>{
  const open=el(panel).hidden;
  for(const name of Object.values(panels))el(name).hidden=true;
  el(panel).hidden=!open;
  if(open&&panel==='chatPanel')el('msg').focus();
- if(open&&panel==='teamPanel'&&!preview){preview=venue.initJerseyPreview?.(el('jerseyPreview'));preview?.setTeam?.(el('team').value);preview?.setFaction?.(faction);preview?.setColor(jersey)}
+ if(open&&panel==='teamPanel'&&!preview){preview=venue.initJerseyPreview?.(el('jerseyPreview'));preview?.setTeam?.(appearance.team);preview?.setFaction?.(appearance.faction);preview?.setColor(appearance.jerseyColor);preview?.setAppearance?.(appearance)}
  if(open&&panel==='statsPanel'&&!statsStarted){statsStarted=true;import('./stats.js').then(m=>m.initStats(el('stats'))).catch(()=>{statsStarted=false;el('stats').textContent='数据面板暂时无法加载，请关闭后重试。'})}
 };
 for(const close of document.querySelectorAll('.dismiss,#close,#chatClose'))close.onclick=()=>close.closest('aside').hidden=true;
@@ -90,3 +108,124 @@ for(const button of el('walkTools').querySelectorAll('button')){
  button.onpointerup=button.onpointercancel=button.onlostpointercapture=stop;
  button.onclick=e=>{if(!e.detail)arena?.step(button.dataset.step)};
 }
+
+// ===== 首页入口（登录前） =====
+// 进房参数约定（5号 · 联机同学按此接口实现）：
+// window.ARENA_ENTRY = {
+//   mode:'host'|'guest'|'public',     // 创建好友房 / 凭邀请码加入 / 公共观赛厅
+//   room:'ABC123',                     // 好友房邀请码（host/guest 时有效；host 由 5号 生成）
+//   platform:'huya'|'bili'|'douyin'|'douyu', // 直播平台
+//   roomId:'660000',                   // 直播间号
+// }
+const PLATFORM_NAMES={huya:'虎牙',bili:'哔哩哔哩',douyin:'抖音',douyu:'斗鱼'};
+function enterArena(entry){
+ window.ARENA_ENTRY=entry;
+ try{history.replaceState(null,'','#'+new URLSearchParams(entry))}catch{}
+ el('home').hidden=true;
+ el('teamPanel').hidden=true;el('teamPanel').classList.remove('over-home');
+ const tag=entry.mode==='host'?'好友房 · 房主':entry.mode==='guest'?('好友房 · '+entry.room):'公共厅';
+ el('presence').textContent=tag+(entry.platform?(' · '+(PLATFORM_NAMES[entry.platform]||entry.platform)+' '+entry.roomId):'');
+ if(entry.mode==='public'&&entry.platform&&entry.roomId){media.setSource(entry.platform,entry.roomId);media.play()}
+}
+// 首页直接打开「我的角色」面板（显示在首页之上）
+el('editRoleHome').onclick=()=>{
+ const panel=el('teamPanel');
+ panel.classList.add('over-home');panel.hidden=false;
+ if(!preview){preview=venue.initJerseyPreview?.(el('jerseyPreview'));preview?.setTeam?.(appearance.team);preview?.setFaction?.(appearance.faction);preview?.setColor(appearance.jerseyColor);preview?.setAppearance?.(appearance)}
+ applyAppearance();
+};
+el('hostCreate').onclick=()=>{
+ const platform=el('hostPlatform').value,roomId=el('hostRoomId').value.trim();
+ if(!roomId){alert('请填写直播间号');return}
+ const room=(crypto.randomUUID?.()||Math.random().toString(36)).slice(0,6).toUpperCase();
+ enterArena({mode:'host',room,platform,roomId});
+};
+el('guestJoin').onclick=()=>{
+ const room=el('inviteCode').value.trim().toUpperCase();
+ if(!room){alert('请输入邀请码');return}
+ enterArena({mode:'guest',room});
+};
+el('publicEnter').onclick=()=>{
+ const platform=el('publicPlatform').value,roomId=el('publicRoomId').value.trim();
+ if(!roomId){alert('请填写直播间号');return}
+ enterArena({mode:'public',platform,roomId});
+};
+
+// ===== 首页 · 近期赛事预告 =====
+// 电竞（CS2/无畏契约/英雄联盟）暂无免费实时 API，手动维护；体育赛事从 TheSportsDB 实时拉取。
+// 条目格式：{ cat, cls, time, date, event, left, right, platform }
+const ESPORTS=[
+ {cat:'CS2',cls:'cs2',time:'20:00',date:'今晚',event:'PGL 新加坡 Major',left:'G2',right:'Ninjas in Pyjamas',platform:'虎牙'},
+ {cat:'无畏契约',cls:'val',time:'21:30',date:'今晚',event:'VCT 大师赛',left:'EDG',right:'Paper Rex',platform:'哔哩哔哩'},
+ {cat:'英雄联盟',cls:'lol',time:'19:00',date:'今晚',event:'LPL 春季赛',left:'BLG',right:'TES',platform:'哔哩哔哩'}
+];
+const SPORTS_FALLBACK=[{cat:'体育',cls:'sports',time:'22:00',date:'今晚',event:'英超第 20 轮',left:'阿森纳',right:'切尔西',platform:'斗鱼'}];
+const SPORT_CN={Baseball:'棒球',Soccer:'足球',Basketball:'篮球','American Football':'美式橄榄球','Ice Hockey':'冰球',Motorsport:'赛车',Tennis:'网球',Rugby:'橄榄球',Cricket:'板球','Australian Football':'澳式橄榄球'};
+// TheSportsDB 免费测试 key='123'；正式接入请替换为自己的 key：https://www.thesportsdb.com/pricing
+const THESPORTSDB_KEY='123';
+function makeSchedCard(m){
+ const card=document.createElement('div');card.className='sched-card';
+ const top=document.createElement('div');top.className='sched-top';
+ const cat=document.createElement('span');cat.className='sched-cat '+m.cls;cat.textContent=m.cat;
+ const time=document.createElement('span');time.className='sched-time';time.textContent=m.time;
+ top.append(cat,time);
+ const ev=document.createElement('div');ev.className='sched-event';ev.textContent=m.event;
+ const match=document.createElement('div');match.className='sched-match';
+ const l=document.createElement('b');l.textContent=m.left;
+ const vs=document.createElement('span');vs.textContent='vs';
+ const r=document.createElement('b');r.textContent=m.right;
+ match.append(l,vs,r);
+ const date=document.createElement('div');date.className='sched-date';date.textContent=m.date+' · '+m.platform+'直播';
+ card.append(top,ev,match,date);
+ return card;
+}
+function renderScheduleItems(items){const grid=el('homeSchedule');if(grid)grid.replaceChildren(...items.map(makeSchedCard))}
+async function fetchTodaySports(){
+ const d=new Date().toISOString().slice(0,10);
+ try{
+  const r=await fetch(`https://www.thesportsdb.com/api/v1/json/${THESPORTSDB_KEY}/eventsday.php?d=${d}`,{mode:'cors'});
+  if(!r.ok)return null;
+  const data=await r.json();
+  if(!data?.events?.length)return null;
+  return data.events.slice(0,8).map(ev=>({
+   cat:SPORT_CN[ev.strSport]||ev.strSport||'体育',cls:'sports',
+   time:(ev.strTime||'').slice(0,5)||'—',date:'今天',
+   event:ev.strLeague||'体育赛事',left:ev.strHomeTeam||'主队',right:ev.strAwayTeam||'客队',platform:'直播'
+  }));
+ }catch(e){return null}
+}
+// Liquipedia 各游戏的子域名与分类
+const LP={cs2:{host:'counterstrike',cat:'CS2',cls:'cs2'},val:{host:'valorant',cat:'无畏契约',cls:'val'},lol:{host:'leagueoflegends',cat:'英雄联盟',cls:'lol'}};
+async function fetchLiquipedia(game){
+ const g=LP[game];if(!g)return [];
+ try{
+  const r=await fetch(`https://liquipedia.net/${g.host}/api.php?action=parse&page=Liquipedia:Matches&format=json&origin=*`);
+  if(!r.ok)return [];
+  const data=await r.json();
+  const html=data?.parse?.text?.['*'];
+  if(!html)return [];
+  const doc=new DOMParser().parseFromString(html,'text/html');
+  const out=[];
+  for(const card of doc.querySelectorAll('.match-ticker-card')){
+   const ts=Number(card.dataset.matchTimestamp)*1000;
+   const time=ts?new Date(ts).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false}):'—';
+   const teams=[...new Set([...card.querySelectorAll(`a[href^="/${g.host}/"][title]`)].map(a=>a.title.trim()).filter(t=>t&&!/[\/:#]/.test(t)))];
+   if(teams.length<2)continue;
+   out.push({cat:g.cat,cls:g.cls,time,date:'今天',event:'实时赛程',left:teams[0],right:teams[1],platform:'直播'});
+   if(out.length>=2)break;
+  }
+  return out;
+ }catch(e){return []}
+}
+(async function renderSchedule(){
+ const tag=el('scheduleLiveTag');
+ renderScheduleItems([...ESPORTS,...SPORTS_FALLBACK]);
+ if(tag)tag.textContent='直播预告 · 加载中';
+ const [sports,cs2,val,lol]=await Promise.all([fetchTodaySports(),fetchLiquipedia('cs2'),fetchLiquipedia('val'),fetchLiquipedia('lol')]);
+ const esports=[cs2,val,lol].filter(a=>a&&a.length).map(a=>a[0]);
+ const sportsItems=((sports&&sports.length)?sports:SPORTS_FALLBACK).slice(0,3);
+ const items=[...(esports.length?esports:ESPORTS),...sportsItems];
+ renderScheduleItems(items);
+ const live=(sports&&sports.length)||esports.length;
+ if(tag)tag.textContent=live?'直播预告 · 实时数据':'直播预告 · 示例数据';
+})();

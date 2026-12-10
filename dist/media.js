@@ -83,5 +83,5 @@ export function initMedia(screen, controls) {
       status.textContent='正在连接';await video.play().catch(()=>{if(current===revision)status.textContent='请点击播放器开始播放';});
     }catch{if(current===revision)failure('当前设备无法播放该直播源');}
   }
-  form.onsubmit=play;slate();return {cast:()=>mirror.click(),play:()=>form.requestSubmit(),stop:()=>slate()};
+  form.onsubmit=play;slate();return {cast:()=>mirror.click(),play:()=>form.requestSubmit(),stop:()=>slate(),setSource:(p,r)=>{if(p)select.value=p;fields();if(r!=null){input.value=r;links()}}};
 }

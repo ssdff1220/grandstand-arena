@@ -9,3 +9,82 @@
 .actions{overflow-x:auto;max-width:100%;white-space:nowrap}.actions button{flex-shrink:0}
 @media(max-width:850px){footer{gap:4px}.actions{gap:3px}.actions button{padding:5px 4px}}
 @media(max-width:650px){#walking{bottom:195px}.actions{justify-content:flex-start}.actions button{flex:1 0 auto}#walkTools button{padding:6px}}
+
+/* ===== 首页（登录前入口） ===== */
+#home{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:24px;background:#0a0b0f}
+#home[hidden]{display:none}
+.home-bg{position:absolute;inset:0;pointer-events:none;background:
+  radial-gradient(900px 520px at 50% -12%,rgba(238,133,66,.16),transparent 62%),
+  radial-gradient(720px 500px at 88% 112%,rgba(64,112,190,.12),transparent 60%),
+  radial-gradient(720px 500px at 8% 112%,rgba(120,70,200,.09),transparent 60%),
+  #0a0b0f}
+.home-bg::after{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.022) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.022) 1px,transparent 1px);background-size:42px 42px;mask-image:radial-gradient(ellipse at 50% 30%,#000 25%,transparent 78%)}
+.home-wrap{position:relative;max-width:1080px;width:100%;margin:auto}
+.home-hero{text-align:center;margin-bottom:22px;animation:homeUp .5s ease-out both}
+.home-badge{display:inline-flex;align-items:center;gap:8px;padding:7px 15px;border:1px solid rgba(255,255,255,.12);border-radius:999px;font:600 12px/1 ui-monospace,monospace;letter-spacing:2px;color:#c8cdd9;background:rgba(255,255,255,.03)}
+.home-badge i{color:#ff8743;font-style:normal}
+.home-title{font-size:clamp(48px,7.5vw,92px);line-height:1.02;font-weight:900;letter-spacing:-.03em;margin:18px 0 10px}
+.home-title em{font-style:normal;color:#ff8743}
+.home-sub{color:#9aa2b4;font-size:15px;margin:0}
+.home-entries{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;text-align:left;animation:homeUp .6s .08s ease-out both}
+.home-entry{display:flex;flex-direction:column;gap:10px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.09);border-radius:15px;padding:16px 18px;backdrop-filter:blur(8px);transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease}
+.home-entry:hover{transform:translateY(-3px);border-color:rgba(255,135,67,.5);box-shadow:0 14px 44px rgba(0,0,0,.45)}
+.home-entry-head{display:flex;align-items:center;gap:12px}
+.home-step{font:800 13px/1 ui-monospace,monospace;color:#ff8743;border:1px solid rgba(255,135,67,.35);border-radius:8px;padding:4px 7px;letter-spacing:1px}
+.home-entry h3{margin:0;font-size:18px;font-weight:750;letter-spacing:-.01em}
+.home-entry-desc{color:#9aa2b4;font-size:13px;line-height:1.5;margin:0}
+.home-entry label{display:grid;gap:5px;font-size:12px;color:#8b93a6;letter-spacing:.5px}
+.home-entry select,.home-entry input{width:100%;padding:8px 10px;background:rgba(0,0,0,.25);color:#f2f4f8;border:1px solid rgba(255,255,255,.12);border-radius:9px;font:inherit;box-sizing:border-box;transition:border-color .15s ease}
+.home-entry select:focus,.home-entry input:focus{outline:none;border-color:#ff8743}
+.home-entry button.primary{margin-top:auto;width:100%;background:linear-gradient(135deg,#ff8a4c,#ff6a3d);border:0;color:#1a1210;font-weight:750;padding:10px;border-radius:10px;cursor:pointer}
+.home-entry button.primary:hover{filter:brightness(1.06)}
+.home-foot{color:#6d7789;font-size:12px;text-align:center;margin-top:16px;display:flex;align-items:center;justify-content:center;gap:10px;animation:homeUp .6s .16s ease-out both}
+.home-edit{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.14);color:#e6e9f0;padding:8px 15px;border-radius:9px;font-size:13px;cursor:pointer;transition:border-color .15s}
+.home-edit:hover{border-color:#ff8743}
+#teamPanel.over-home{z-index:51}
+@keyframes homeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+
+/* ===== 首页 · 近期赛事预告 ===== */
+.home-schedule{text-align:left;margin-bottom:14px;animation:homeUp .6s .04s ease-out both}
+.home-schedule-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px}
+.home-schedule-head h2{margin:0;font-size:15px;font-weight:700;letter-spacing:.5px;color:#e6e9f0}
+.home-schedule-live{font-size:12px;color:#8b93a6;display:inline-flex;align-items:center;gap:7px}
+.home-schedule-live i{width:7px;height:7px;border-radius:50%;background:#ff5d6c;animation:pulse 1.8s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,93,108,.55)}70%{box-shadow:0 0 0 6px rgba(255,93,108,0)}100%{box-shadow:0 0 0 0 rgba(255,93,108,0)}}
+.home-schedule-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.sched-card{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.09);border-radius:13px;padding:11px 13px;transition:border-color .15s ease}
+.sched-card:hover{border-color:rgba(255,255,255,.2)}
+.sched-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.sched-cat{font:700 11px/1 ui-monospace,monospace;letter-spacing:.5px;padding:3px 8px;border-radius:6px}
+.sched-cat.cs2{color:#ffb26b;background:rgba(255,135,67,.14)}
+.sched-cat.val{color:#ff8a94;background:rgba(255,93,108,.14)}
+.sched-cat.lol{color:#f2d06b;background:rgba(242,201,76,.14)}
+.sched-cat.sports{color:#8fd19e;background:rgba(143,209,158,.14)}
+.sched-cat.movies{color:#8fb8ff;background:rgba(111,166,255,.14)}
+.sched-time{font:800 16px/1 ui-monospace,monospace;color:#e6e9f0}
+.sched-event{font-size:12px;color:#9aa2b4;margin-bottom:4px}
+.sched-match{font-size:15px;font-weight:750;display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.sched-match b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.sched-match span{color:#6d7789;font-weight:500;font-size:11px;flex-shrink:0}
+.sched-date{font-size:11px;color:#6d7789}
+
+/* ===== 角色编辑新增 ===== */
+#jerseyPreview{position:relative}
+#backNameTag{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);background:#00000088;color:white;padding:3px 10px;border-radius:20px;font-size:12px;letter-spacing:1px;pointer-events:none}
+
+/* ===== 赛事中心 ===== */
+#statsPanel{width:min(720px,96vw)}
+.event-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.event-tabs button{padding:7px 12px;border-radius:20px;font-size:14px}
+.event-tabs button.active{background:#ee8542;border-color:#f09a61;color:#171820;font-weight:700}
+.event-card{background:#10131c;border:1px solid #343b4b;border-radius:12px;padding:16px;margin-bottom:14px}
+.event-card h3{margin:0 0 6px;font-size:17px}
+.event-card h4{margin:16px 0 6px;font-size:14px;color:#b7c0d0}
+.event-meta{font-size:12px;color:#8b94a8;margin:0}
+.event-card a{color:#a5c9ff;font-size:13px}
+.event-summary{font-size:13px;color:#c6cddb;margin:8px 0 0}
+.event-text{font-size:13px;color:#dae0f2;white-space:pre-line;margin:0}
+.event-card table{width:100%;border-collapse:collapse;text-align:left;margin-top:4px}
+.event-card th,.event-card td{padding:7px 4px;border-bottom:1px solid #313848;font-size:13px}
+.event-card th{color:#b7c0d0}
+.event-empty{color:#8b94a8;padding:20px;text-align:center}

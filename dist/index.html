@@ -1,8 +1,143 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>看台 · 直播竞技场</title><link rel="stylesheet" href="ui.css"><body>
-<header><div class="brand"><i>◩</i> 看台 <small>GRANDSTAND</small></div><span id="presence">直播竞技场</span><button id="castNow">投屏</button><button id="teamToggle">主队</button><button id="statsToggle">比赛数据</button><button id="chatToggle">聊天</button><button id="settings">登录 / 直播源</button><button id="full">全屏</button></header>
-<main id="stage" aria-label="互动竞技场"><div id="screen"></div></main><div id="effects"></div>
-<aside id="teamPanel" hidden><h2>我的角色<button class="dismiss">关闭</button></h2><div id="jerseyPreview"></div><label>角色阵营 <select id="faction"><option value="ct">反恐精英 · CT</option><option value="t">恐怖分子 · T</option></select></label><label>支持的主队 <select id="team"></select></label><label>队服颜色 <input id="jerseyColor" type="color" value="#ff8038"></label></aside>
-<aside id="statsPanel" hidden><h2>比赛数据<button class="dismiss">关闭</button></h2><div id="stats"></div></aside>
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>看台 · 直播竞技场</title>
+<link rel="stylesheet" href="ui.css">
+<body>
+
+<!-- 首页（登录前入口） -->
+<section id="home" class="home">
+  <div class="home-bg" aria-hidden="true"></div>
+  <div class="home-wrap">
+    <header class="home-hero">
+      <span class="home-badge"><i>◩</i> 看台 GRANDSTAND · 直播竞技场</span>
+      <h1 class="home-title">坐进虚拟看台<br><em>一起看比赛</em></h1>
+      <p class="home-sub">选好平台和直播间，选座、发弹幕、应援</p>
+    </header>
+
+    <section class="home-schedule" aria-label="近期赛事预告">
+      <div class="home-schedule-head">
+        <h2>今晚与近期赛事</h2>
+        <span class="home-schedule-live"><i></i> <span id="scheduleLiveTag">直播预告 · 加载中</span></span>
+      </div>
+      <div id="homeSchedule" class="home-schedule-grid"></div>
+    </section>
+
+    <div class="home-entries">
+      <div class="home-entry">
+        <div class="home-entry-head"><span class="home-step">01</span><h3>创建好友房</h3></div>
+        <p class="home-entry-desc">你当房主，选好平台和直播间，好友凭邀请码加入，换台一起切</p>
+        <label>直播平台
+          <select id="hostPlatform">
+            <option value="huya">虎牙直播</option>
+            <option value="bili">哔哩哔哩</option>
+            <option value="douyin">抖音直播</option>
+            <option value="douyu">斗鱼直播</option>
+          </select>
+        </label>
+        <label>直播间号 <input id="hostRoomId" placeholder="如 660000"></label>
+        <button id="hostCreate" class="primary">创建房间 →</button>
+      </div>
+
+      <div class="home-entry">
+        <div class="home-entry-head"><span class="home-step">02</span><h3>输入邀请码</h3></div>
+        <p class="home-entry-desc">凭好友房的邀请码加入，入场自动播放房主当前频道</p>
+        <label>邀请码 <input id="inviteCode" placeholder="如 ABC123" maxlength="16"></label>
+        <button id="guestJoin" class="primary">加入房间 →</button>
+      </div>
+
+      <div class="home-entry">
+        <div class="home-entry-head"><span class="home-step">03</span><h3>按平台 + 直播间号进厅</h3></div>
+        <p class="home-entry-desc">选择相同组合的人自动进入同一公共观赛厅，各自独立播放</p>
+        <label>直播平台
+          <select id="publicPlatform">
+            <option value="huya">虎牙直播</option>
+            <option value="bili">哔哩哔哩</option>
+            <option value="douyin">抖音直播</option>
+            <option value="douyu">斗鱼直播</option>
+          </select>
+        </label>
+        <label>直播间号 <input id="publicRoomId" placeholder="如 660000"></label>
+        <button id="publicEnter" class="primary">进入公共厅 →</button>
+      </div>
+    </div>
+
+    <p class="home-foot">
+      <button id="editRoleHome" type="button" class="home-edit">🎨 编辑我的角色</button>
+      <span>先打扮好球迷形象，再选入口进厅</span>
+    </p>
+  </div>
+</section>
+
+<header>
+  <div class="brand"><i>◩</i> 看台 <small>GRANDSTAND</small></div>
+  <span id="presence">直播竞技场</span>
+  <button id="castNow">投屏</button>
+  <button id="teamToggle">我的角色</button>
+  <button id="statsToggle">赛事中心</button>
+  <button id="chatToggle">聊天</button>
+  <button id="settings">登录 / 直播源</button>
+  <button id="full">全屏</button>
+</header>
+
+<main id="stage" aria-label="互动竞技场"><div id="screen"></div></main>
+<div id="effects"></div>
+
+<aside id="teamPanel" hidden>
+  <h2>我的角色<button class="dismiss">关闭</button></h2>
+  <div id="jerseyPreview"><div id="backNameTag"></div></div>
+  <label>角色阵营
+    <select id="faction">
+      <option value="ct">反恐精英 · CT</option>
+      <option value="t">恐怖分子 · T</option>
+    </select>
+  </label>
+  <label>支持的主队 <select id="team"></select></label>
+  <label>队服颜色 <input id="jerseyColor" type="color" value="#ff8038"></label>
+  <label>发型
+    <select id="hair">
+      <option value="none">无 / 光头</option>
+      <option value="buzz">寸头</option>
+      <option value="short">短发</option>
+      <option value="long">长发</option>
+      <option value="spiky">刺猬头</option>
+    </select>
+  </label>
+  <label>发色 <input id="hairColor" type="color" value="#1a1a1a"></label>
+  <label>帽子
+    <select id="hat">
+      <option value="none">不戴</option>
+      <option value="cap">棒球帽</option>
+      <option value="beanie">针织帽</option>
+      <option value="bucket">渔夫帽</option>
+    </select>
+  </label>
+  <label>背名 / ID <input id="backName" maxlength="8" placeholder="如 07 或昵称"></label>
+</aside>
+
+<aside id="statsPanel" hidden><h2>赛事中心<button class="dismiss">关闭</button></h2><div id="stats"></div></aside>
 <aside id="panel" hidden><h2>直播源<button id="close">关闭</button></h2><div id="sources"></div></aside>
-<aside id="chatPanel" hidden><h2>看台聊天<button id="chatClose">关闭</button></h2><ol id="messages" aria-live="polite"></ol><form id="chatForm"><input id="msg" maxlength="120" required placeholder="说点什么…" aria-label="聊天内容"><button>发送</button></form></aside><nav id="memes" aria-label="快捷弹幕"><button id="danmuToggle" aria-pressed="true">弹幕 · 开</button><button id="morePhrases">换一组</button></nav><div id="walking"><button id="walkToggle" aria-pressed="false">起身走动</button><span id="walkTools" hidden><button data-step="forward">前进</button><button data-step="back">后退</button><button data-step="left">左转</button><button data-step="right">右转</button></span></div><div id="look" aria-label="转动视角"><button aria-label="向左看">◀</button><button aria-label="向上看">▲</button><button aria-label="向下看">▼</button><button aria-label="向右看">▶</button></div><footer><div><small>SPECTATOR SEAT</small><label>观赛席 <select id="seat" aria-label="切换观赛席"></select></label></div><div class="actions"><button data-type="cheer">🙌 牛逼</button><button data-type="oooh">😮 哦哦哦</button><button data-type="clap">👏 鼓掌</button><button data-type="nooo">😫 不要啊</button><button data-type="flare">🎆 烟花</button><button data-type="smoke">抽烟</button><button data-type="betel">吐槟榔</button></div><button id="mute">观众音效 · 开</button></footer>
-<script type="module" src="app.js"></script></body></html>
+<aside id="chatPanel" hidden><h2>看台聊天<button id="chatClose">关闭</button></h2><ol id="messages" aria-live="polite"></ol><form id="chatForm"><input id="msg" maxlength="120" required placeholder="说点什么…" aria-label="聊天内容"><button>发送</button></form></aside>
+
+<nav id="memes" aria-label="快捷弹幕"><button id="danmuToggle" aria-pressed="true">弹幕 · 开</button><button id="morePhrases">换一组</button></nav>
+<div id="walking"><button id="walkToggle" aria-pressed="false">起身走动</button><span id="walkTools" hidden><button data-step="forward">前进</button><button data-step="back">后退</button><button data-step="left">左转</button><button data-step="right">右转</button></span></div>
+<div id="look" aria-label="转动视角"><button aria-label="向左看">◀</button><button aria-label="向上看">▲</button><button aria-label="向下看">▼</button><button aria-label="向右看">▶</button></div>
+
+<footer>
+  <div><small>SPECTATOR SEAT</small><label>观赛席 <select id="seat" aria-label="切换观赛席"></select></label></div>
+  <div class="actions">
+    <button data-type="cheer">🙌 牛逼</button>
+    <button data-type="oooh">😮 哦哦哦</button>
+    <button data-type="clap">👏 鼓掌</button>
+    <button data-type="nooo">😫 不要啊</button>
+    <button data-type="flare">🎆 烟花</button>
+    <button data-type="smoke">抽烟</button>
+    <button data-type="betel">吐槟榔</button>
+  </div>
+  <button id="mute">观众音效 · 开</button>
+</footer>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

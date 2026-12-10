@@ -64,5 +64,5 @@ export function initJerseyPreview(element){
  function draw(){const w=element.clientWidth,h=element.clientHeight;if(!w||!h)return;
   renderer.setSize(w,h,false);const height=1.1;camera.top=height/2;camera.bottom=-camera.top;camera.right=height*w/h/2;camera.left=-camera.right;camera.updateProjectionMatrix();renderer.render(scene,camera)}
  new ResizeObserver(draw).observe(element);window.addEventListener('supporter-art-ready',draw);draw();
- return {setTeam(value){model.userData.setTeam(value);draw()},setFaction(value){model.userData.setFaction(value);draw()},setColor(hex){model.userData.setColor(hex);draw()}};
+ return {setTeam(value){model.userData.setTeam(value);draw()},setFaction(value){model.userData.setFaction(value);draw()},setColor(hex){model.userData.setColor(hex);draw()},setAppearance(a){/* 6号接口：2号在此按 a.hair / a.hairColor / a.hat / a.backName 更新人物模型 */}};
 }
