@@ -5,6 +5,52 @@
 .match-stats table{width:100%;border-collapse:collapse;text-align:left}.match-stats td,.match-stats th{padding:7px 4px;border-bottom:1px solid #313848}.match-stats th,.match-stats small{color:#b7c0d0}.match-stats a{color:#a5c9ff}.match-stats hr{margin:20px 0;border:0;border-top:1px solid #454d62}
 #castNow{background:#ee8542;border-color:#f09a61;color:#171820;font-weight:750}
 #mouseLookToggle[aria-pressed=true]{background:#1d3338;border-color:#4a8b8b;color:#baebd7}
+.reaction-effect {
+  position: absolute;
+  bottom: 38%;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 92px;
+  padding: 8px 12px;
+  border: 1px solid #ffffff45;
+  border-radius: 10px;
+  background: #10151de8;
+  color: #ffffff;
+  text-shadow: 0 2px 5px #000c;
+  pointer-events: none;
+  transform: translate(-50%, 18px) scale(.8);
+  animation: reaction-pop 1.25s ease-out both;
+}
+.reaction-effect__symbol {
+  font-size: 48px;
+  line-height: 1;
+}
+.reaction-effect__label {
+  font-size: 15px;
+  font-weight: 750;
+}
+.reaction-effect--flare {
+  border-color: #ffbb68;
+  background: #3c2314e8;
+  box-shadow: 0 0 34px 10px #ff704855;
+}
+.reaction-effect--smoke,
+.reaction-effect--betel {
+  border-color: #c5cedd;
+  background: #17222be8;
+}
+@keyframes reaction-pop {
+  0% { opacity: 0; transform: translate(-50%, 22px) scale(.55); }
+  14% { opacity: 1; transform: translate(-50%, 0) scale(1.08); }
+  24% { transform: translate(-50%, 0) scale(1); }
+  78% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -46px) scale(.94); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reaction-effect { animation-duration: .9s; }
+}
 .venue-theme {
   display: flex;
   align-items: center;

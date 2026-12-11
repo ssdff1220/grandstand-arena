@@ -1,17 +1,9 @@
-import {ROOM_CAPACITIES, ROW_COUNT, SEATS_PER_ROW, routeToSeat, seatsForRoom, walkwayHeight} from './venue-layout.mjs';
+import {ROOM_CAPACITIES, ROW_COUNT, SEATS_PER_ROW, isSeatWithinReach, seatsForRoom} from './venue-layout.mjs';
 import {createVenueRoom} from './venue-room.js';
 import {DEFAULT_THEME, VENUE_THEMES} from './venue-themes.mjs';
 
 const seatStateNames = {available: '空座', reserved: '前往中', occupied: '已占用', mine: '我的座位'};
 const chooseHint = '点空座自动入座。点已占用的座位查看观众。';
-const seatReach = 0.9;
-
-function seatIsWithinReach({x, z}, seat, seats) {
-  const distanceFromApproach = point => Math.hypot(point.x - seat.approachX, point.z - seat.approachZ);
-  if (distanceFromApproach({x, z}) > seatReach || walkwayHeight(z, seats) !== seat.height) return false;
-  const route = routeToSeat(x, z, seat.index, seats);
-  return Boolean(route?.every(point => distanceFromApproach(point) <= seatReach));
-}
 
 export function initVenueControls({arena, getAppearance, receive, clearRoomActivity}) {
   const el = id => document.getElementById(id);
@@ -165,7 +157,7 @@ export function initVenueControls({arena, getAppearance, receive, clearRoomActiv
     for (const seat of seats) {
       if (seatButtons.get(seat.label).dataset.state !== 'available') continue;
       const distance = Math.hypot(view.x - seat.approachX, view.z - seat.approachZ);
-      if (distance >= nearestDistance || !seatIsWithinReach(view, seat, seats)) continue;
+      if (distance >= nearestDistance || !isSeatWithinReach(view.x, view.z, seat, seats)) continue;
       nearest = seat;
       nearestDistance = distance;
     }
@@ -206,7 +198,8 @@ export function initVenueControls({arena, getAppearance, receive, clearRoomActiv
     }
 
     if (fromMap) dialog.close();
-    const inReach = fromMap || seatIsWithinReach(arena.state(), seat, seatsForRoom(room.capacity));
+    const {x, z} = arena.state();
+    const inReach = fromMap || isSeatWithinReach(x, z, seat, seatsForRoom(room.capacity));
     const arrived = inReach && await arena.goToSeat(seat.index);
     if (selectedSeat !== selection) return;
     let result;
@@ -277,7 +270,7 @@ export function initVenueControls({arena, getAppearance, receive, clearRoomActiv
       void client.action('release', {seatId: view.seatedSeat});
       refreshSeatMap();
     } else if (!view.entered) arena.enter();
-    else if (nearbySeat && seatIsWithinReach(view, nearbySeat, seatsForRoom(room.capacity))) {
+    else if (nearbySeat && isSeatWithinReach(view.x, view.z, nearbySeat, seatsForRoom(room.capacity))) {
       void chooseSeat(nearbySeat);
     }
     syncControls();

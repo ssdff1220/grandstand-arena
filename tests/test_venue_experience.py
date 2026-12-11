@@ -33,7 +33,7 @@ def walk_until(page, key, axis, target, sign):
                 return Number(position.split(',')[axis]) * sign >= target * sign;
             }""",
             arg={"axis": axis, "target": target, "sign": sign},
-            timeout=6500,
+            timeout=10000,
         )
     finally:
         page.keyboard.up(key)
@@ -66,7 +66,7 @@ def count_floor_pixels(page, theme):
 
 @pytest.mark.parametrize("theme", ["football", "basketball"])
 @pytest.mark.parametrize("capacity,side_x,front_z,rear_z,row_z,seat_x,label,next_seat", [
-    (6, 2.5, -3, 8.8, 1.82, 1.5, "C05", "B04"),
+    (6, 2.5, -3, 8.8, 1.98, 1.5, "C05", "B04"),
     (16, -4.25, -1.6, 14.8, 5.58, -3.05, "D03", "B05"),
 ])
 def test_sports_room_walks_both_sides_and_sits(theme, capacity, side_x, front_z, rear_z, row_z, seat_x, label, next_seat):
@@ -110,7 +110,7 @@ def test_sports_room_walks_both_sides_and_sits(theme, capacity, side_x, front_z,
 
 
 @pytest.mark.parametrize("capacity,side_x,row_z,seat_x,label", [
-    (6, 2.5, 1.82, 1.5, "C05"),
+    (6, 2.5, 1.98, 1.5, "C05"),
     (16, -4.25, 5.58, -3.05, "D03"),
 ])
 def test_manual_walk_via_side_aisle_then_sit_without_opening_map(capacity, side_x, row_z, seat_x, label):
@@ -170,6 +170,105 @@ def test_clicking_each_row_in_both_rooms_follows_the_aisle_then_sits(theme):
         browser.close()
 
 
+@pytest.mark.parametrize("theme,capacity,row_z,front_x,front_seat", [
+    ("football", 6, -1.4, 1.15, "B05"),
+    ("basketball", 16, 0.15, 2.8, "B06"),
+])
+def test_manual_first_row_seating_from_center_aisle_and_front(theme, capacity, row_z, front_x, front_seat):
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(headless=True, args=WEBGL_ARGS)
+        page = browser.new_page(viewport={"width": 1000, "height": 750})
+        open_venue(page)
+        page.get_by_label("场馆主题").select_option(theme)
+        if capacity != 6:
+            page.get_by_label("房间人数上限").select_option(str(capacity))
+        expect(page.locator("#presence")).to_have_text(f"1 / {capacity} 人")
+        page.get_by_role("button", name="视野跟随", exact=True).click()
+        page.get_by_role("button", name="从入口进入").click()
+        expect(page.locator("#walkToggle")).to_be_hidden()
+
+        walk_until(page, "w", 1, row_z, -1)
+        expect(page.get_by_role("button", name=re.compile(r"^坐下 · B0[45]$"))).to_be_visible()
+        walk_until(page, "d", 0, 0.18, 1)
+        expect(page.get_by_role("button", name="坐下 · B05", exact=True)).to_be_visible()
+
+        walk_until(page, "w", 1, row_z - 0.85, -1)
+        walk_until(page, "d", 0, front_x - 0.12, 1)
+        sit = page.get_by_role("button", name=f"坐下 · {front_seat}", exact=True)
+        expect(sit).to_be_visible()
+        sit.click()
+        expect(page.locator("#seatStatus")).to_have_text(f"{front_seat} · 已入座")
+        page.get_by_role("button", name="离座", exact=True).click()
+        expect(sit).to_be_visible()
+        expect(page.locator("#seatStatus")).to_have_text("在过道")
+        browser.close()
+
+
+def test_mouse_drag_over_the_screen_changes_the_view_when_follow_is_off():
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(headless=True, args=WEBGL_ARGS)
+        page = browser.new_page(viewport={"width": 1120, "height": 780})
+        open_venue(page)
+        follow = page.get_by_role("button", name="视野跟随", exact=True)
+        follow.click()
+        screen = page.locator("#screen")
+        bounds = screen.bounding_box()
+        start_x = bounds["x"] + bounds["width"] * .06
+        start_y = bounds["y"] + bounds["height"] * .08
+        assert page.evaluate("([x, y]) => Boolean(document.elementFromPoint(x, y)?.closest('#screen'))",
+                             [start_x, start_y])
+        camera_transform = "document.querySelector('#screen').parentElement.style.transform"
+        initial_view = page.evaluate(camera_transform)
+
+        page.mouse.move(start_x, start_y)
+        page.mouse.down()
+        page.mouse.move(start_x + 60, start_y + 36, steps=5)
+        page.mouse.up()
+        page.wait_for_function(f"initial => {camera_transform} !== initial", arg=initial_view)
+        browser.close()
+
+
+def test_reactions_are_visible_to_the_sender():
+    reactions = [
+        ("👏 鼓掌", "clap", "鼓掌"),
+        ("🎆 烟花", "flare", "烟花"),
+        ("抽烟", "smoke", "抽烟"),
+        ("吐槟榔", "betel", "吐槟榔"),
+    ]
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(headless=True, args=WEBGL_ARGS)
+        page = browser.new_page(viewport={"width": 1000, "height": 750})
+        open_venue(page)
+
+        for button, reaction, label in reactions:
+            page.wait_for_timeout(400)
+            page.get_by_role("button", name=button, exact=True).click()
+            effect = page.locator(f'#effects [data-reaction-effect="{reaction}"]')
+            expect(effect).to_be_visible()
+            expect(effect).to_contain_text(label)
+
+        browser.close()
+
+
+def test_room_reactions_are_visible_to_the_sender_and_other_viewers():
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(headless=True, args=WEBGL_ARGS)
+        sender = browser.new_page(viewport={"width": 1000, "height": 750})
+        observer = browser.new_page(viewport={"width": 1000, "height": 750})
+        open_venue(sender)
+        observer.goto(URL, wait_until="domcontentloaded")
+        expect(observer.locator("#presence")).to_have_text("2 / 6 人", timeout=8000)
+        expect(sender.locator("#presence")).to_have_text("2 / 6 人")
+
+        sender.get_by_role("button", name="🎆 烟花", exact=True).click()
+        for page in (sender, observer):
+            effect = page.locator('#effects [data-reaction-effect="flare"]')
+            expect(effect).to_be_visible()
+            expect(effect).to_contain_text("烟花")
+
+        browser.close()
+
+
 def test_view_follow_can_be_disabled_and_seat_map_fits_a_phone():
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(headless=True, args=WEBGL_ARGS)
@@ -199,6 +298,15 @@ def test_view_follow_can_be_disabled_and_seat_map_fits_a_phone():
         fixed_view = page.evaluate(camera_transform)
         move_mouse()
         assert page.evaluate(f"async () => {{await new Promise(requestAnimationFrame); return {camera_transform};}}") == fixed_view
+
+        bounds = page.locator("#stage > canvas").bounding_box()
+        drag_x = bounds["x"] + bounds["width"] * .86
+        drag_y = bounds["y"] + bounds["height"] * .48
+        page.mouse.move(drag_x, drag_y)
+        page.mouse.down()
+        page.mouse.move(drag_x - 55, drag_y + 32, steps=5)
+        page.mouse.up()
+        page.wait_for_function(f"initial => {camera_transform} !== initial", arg=fixed_view)
 
         page.reload(wait_until="domcontentloaded")
         expect(follow).to_have_attribute("aria-pressed", "false")

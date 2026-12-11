@@ -8,6 +8,7 @@ const ROW_SPACING = 2.15;
 const ROW_ACCESS_OFFSET = 1.15;
 const CHAIR_HALF_WIDTH = 0.75;
 const CHAIR_DEPTH = 0.65;
+const SEAT_REACH = 0.9;
 const ROW_RISE = 0.36;
 const RISER_CLEARANCE = 0.14;
 
@@ -198,6 +199,19 @@ export function isAtSeatApproach(x, z, index, seats = VENUE_SEATS) {
   return Number.isFinite(distance)
     && distance <= 0.45
     && isWalkable(x, z, seats);
+}
+
+export function isSeatWithinReach(x, z, seat, seats) {
+  if (walkwayHeight(z, seats) !== seat.height) return false;
+  const distanceFromApproach = point => Math.hypot(point.x - seat.approachX, point.z - seat.approachZ);
+  // The first row can also be approached from the open floor in front of the chairs.
+  const byFirstRowChair = seat.row === seats[0].row && Math.hypot(
+    Math.max(0, Math.abs(x - seat.x) - CHAIR_HALF_WIDTH),
+    Math.max(0, Math.abs(z - seat.z) - CHAIR_DEPTH),
+  ) <= SEAT_REACH;
+  if (!byFirstRowChair && distanceFromApproach({x, z}) > SEAT_REACH) return false;
+  const route = routeToSeat(x, z, seat.index, seats);
+  return route !== null && (byFirstRowChair || route.every(point => distanceFromApproach(point) <= SEAT_REACH));
 }
 
 export function routeToSeat(x, z, index, seats = VENUE_SEATS) {

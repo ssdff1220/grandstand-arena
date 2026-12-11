@@ -242,18 +242,20 @@ export function initScene(stage,screenElement){
  reset();
  canvas.tabIndex = -1;
  canvas.style.touchAction = 'none';
- canvas.onpointerdown = event => {
-   if (event.button !== 0 || drag) return;
+ stage.onpointerdown = event => {
+   if (event.button !== 0 || drag ||
+       event.target.closest('button, a, input, select, textarea, video, iframe, [contenteditable]')) return;
+   if (event.pointerType === 'mouse' && mouseLookEnabled) return;
    canvas.focus({preventScroll: true});
-   if (event.pointerType === 'mouse') return;
    drag = {id: event.pointerId, x: event.clientX, y: event.clientY};
-   canvas.setPointerCapture(event.pointerId);
+   stage.setPointerCapture(event.pointerId);
+   if (event.pointerType === 'mouse') stage.style.cursor = 'grabbing';
  };
  function moveView(event) {
-   if (event.pointerType === 'mouse') {
+   if (event.pointerType === 'mouse' && mouseLookEnabled) {
      const previous = mousePosition;
      mousePosition = null;
-     if (!mouseLookEnabled || transition || event.target.closest('button, a, video, iframe')) return;
+     if (transition || event.target.closest('button, a, video, iframe')) return;
      mousePosition = {x: event.clientX, y: event.clientY};
      if (previous) look((previous.x - event.clientX) * .0025, (previous.y - event.clientY) * .0025);
      return;
@@ -267,11 +269,13 @@ export function initScene(stage,screenElement){
  function setMouseLook(enabled) {
    mouseLookEnabled = enabled;
    clearMousePosition();
+   stage.style.cursor = enabled ? '' : 'grab';
  }
  stage.addEventListener('pointermove', moveView);
  stage.addEventListener('pointerout', clearMousePosition);
- canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = event => {
+ stage.onpointerup = stage.onpointercancel = stage.onlostpointercapture = event => {
    if (drag?.id === event.pointerId) drag = null;
+   if (event.pointerType === 'mouse') stage.style.cursor = mouseLookEnabled ? '' : 'grab';
  };
  function key(e){if(e.target.closest?.('input,textarea,select,[contenteditable]')||document.querySelector('dialog[open]'))return;
  const k=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k)){e.preventDefault();pressed.add(k)}}
@@ -440,6 +444,8 @@ export function initScene(stage,screenElement){
      window.removeEventListener('keydown', key);
      window.removeEventListener('keyup', up);
      window.removeEventListener('blur', blur);
+     stage.onpointerdown = null;
+     stage.onpointerup = stage.onpointercancel = stage.onlostpointercapture = null;
      stage.removeEventListener('pointermove', moveView);
      stage.removeEventListener('pointerout', clearMousePosition);
      resize.disconnect();
