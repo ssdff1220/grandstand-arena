@@ -1,4 +1,6 @@
 export const gasCue=.16;
+export const smokeCue=1.32;
+export const smokeDuration=2600;
 
 const fixedStyles=['faker-squirrel','theshy-goat','milk-dragon'];
 const avatarStyles=['fan','sheep','wolf','bear','sleepy',...fixedStyles];

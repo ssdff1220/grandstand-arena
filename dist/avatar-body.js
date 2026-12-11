@@ -186,14 +186,12 @@ export function makeBody(parent, skin) {
     case 'cheer':
     case 'flare': spread=side*(2.11+.16*Math.sin(time*12)); bend=-.25; break;
     case 'throw': lift=side>0?-1.2+Math.cos(time*5)*.91:-.32; spread=side*.72; bend=-.9; break;
-    case 'smoke': lift=side>0?-1.13:0; spread=side>0?-.38:-.13; bend=side>0?-1.33:-.17; break;
     case 'dance': lift=-.58+side*Math.sin(time*10)*.7; spread=side*(.96+.5*Math.cos(time*10)); bend=-1.3; break;
-    case 'duck': lift=-.67; spread=side*(1.3+.47*Math.sin(time*15)); bend=-1.6; break;
     case 'carrot': lift=side>0?-1.13:-.28; spread=side>0?-.24:-.69; bend=side>0?-1.55:-.64; break;
     case 'gas': lift=side*Math.sin(time*19)*.74; spread=side*.29; bend=-1.05; break;
    }
    shoulder.rotation.set(lift*strength,0,T.MathUtils.lerp(side*.13,spread,strength),'ZXY');
-   elbow.rotation.x=T.MathUtils.lerp(-.14,bend,strength);
+   elbow.rotation.set(T.MathUtils.lerp(-.14,bend,strength),0,0);
   }
   torso.rotation.z=dance?Math.sin(time*8)*.195*strength:0;
   torso.rotation.x=action==='gas'?.35*strength:0;

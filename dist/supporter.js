@@ -1,5 +1,6 @@
 import * as T from './vendor/three.js';
-import {avatarOptions, gasCue} from './avatar-options.mjs';
+import {avatarOptions, gasCue, smokeCue, smokeDuration} from './avatar-options.mjs';
+import {makeSmoking} from './avatar-smoking.js';
 import {ellipsoid, fabric, makeBody, pivot} from './avatar-body.js';
 import {makeHead} from './avatar-head.js';
 import {makeMascots} from './avatar-mascots.js';
@@ -40,6 +41,13 @@ function crest(team){
  }return texture
 }
 
+export function setSupporterAction(person,action,onExhale){
+ const now=performance.now();
+ const duration=action==='smoke'?smokeDuration:action==='sit'||action==='stand'?2400:2200;
+ Object.assign(person.userData,{action,actionStart:now,until:now+duration,onExhale});
+ return duration;
+}
+
 export function supporter(index){
  const group=new T.Group(), club=clubs[index%clubs.length];
  const defaultColor=palette[index%palette.length];
@@ -47,7 +55,8 @@ export function supporter(index){
  const body=makeBody(group,skin);
  const face=makeHead(body.torso,skin);
  const mascots=makeMascots(group,body);
- let props;
+ const humanAnchors={shoulder:body.arms[1].shoulder,hand:body.rightHand,grip:-.233,handSkin:skin,mouth:face.mouthOrigin};
+ let props,smoking;
  const crestMaterial=new T.MeshBasicMaterial({transparent:true,depthWrite:false});
  const crestMesh=new T.Mesh(new T.PlaneGeometry(.385,.316),crestMaterial);
  crestMesh.position.set(0,.069,.182);
@@ -97,9 +106,10 @@ export function supporter(index){
   }
  }
  function animate(now, preview=false) {
-  const action=group.userData.action??'idle';
-  const elapsed=Math.max(0,(now-(group.userData.actionStart??now))/1000);
   const remaining=((group.userData.until??0)-now)/1000;
+  const requested=group.userData.action??'idle';
+  const action=requested==='smoke'&&remaining<=0?'idle':requested;
+  const elapsed=Math.max(0,(now-(group.userData.actionStart??now))/1000);
   const edge=T.MathUtils.smoothstep(elapsed,0,.22);
   const strength=edge*T.MathUtils.smoothstep(remaining,0,.27);
   const standing=['stand','walk','clap','raise','cheer','flare','throw'].includes(action);
@@ -111,11 +121,19 @@ export function supporter(index){
   mascots.pose(action,strength,elapsed,stand);
   face.head.rotation.x=action==='nooo'?.24*strength:0;
   face.head.rotation.z=action==='walk'?Math.sin(elapsed*10)*.055*strength:0;
+  if(body.body.visible&&(preview||requested==='smoke'||smoking))face.express(action,strength,elapsed);
+  const anchors=mascots.anchors()??humanAnchors;
+  if(action==='smoke'&&!smoking)smoking=makeSmoking(group);
+  smoking?.(action,elapsed,anchors);
+  if(action==='smoke'&&elapsed>=smokeCue&&group.userData.onExhale){
+   const onExhale=group.userData.onExhale;
+   group.userData.onExhale=undefined;
+   if(elapsed<smokeCue+.3)onExhale();
+  }
   if(preview){
-   if(body.body.visible)face.express(action,strength,elapsed);
    face.head.rotation.y=action==='dance'?Math.sin(elapsed*7)*.29*strength:0;
    if(!props)props=makePreviewProps(group);
-   props(action,strength,elapsed,mascots.anchors()??{head:face.head,hand:body.rightHand});
+   props(action,strength,elapsed,anchors);
   }
  }
  group.userData.setAppearance=setAppearance;
@@ -125,14 +143,7 @@ export function supporter(index){
 }
 
 function makePreviewProps(model){
- const yellow=fabric('#ffce36'), orange=fabric('#fa7026'), green=fabric('#55a630');
- const duck=pivot(model,0,.29,0);
- ellipsoid(duck,yellow,0,0,0,.103,.065,.089);
- ellipsoid(duck,yellow,0,.063,.048,.059,.055,.057);
- ellipsoid(duck,orange,0,.057,.1,.048,.018,.031);
- for(const side of [-1,1]){
-  ellipsoid(duck,fabric('#232338'),side*.026,.076,.091,.009,.01,.007);
- }
+ const orange=fabric('#fa7026'), green=fabric('#55a630');
  const carrot=pivot(model,0,-.229,.063);
  carrot.rotation.x=Math.PI/2;
  const root=ellipsoid(carrot,orange,0,0,0,1,1,1,new T.ConeGeometry(.048,.22,20));
@@ -140,7 +151,8 @@ function makePreviewProps(model){
  for(const slant of [-.45,0,.45]){
   ellipsoid(carrot,green,0,.13,0,.017,.053,.018).rotation.z=slant;
  }
- const cloud=pivot(model,0,.67,-.16);
+ const defaultSmokeOrigin=new T.Vector3(0,.67,-.16);
+ const cloud=pivot(model,0,0,0);
  const canvas=document.createElement('canvas');
  canvas.width=canvas.height=64;
  const ctx=canvas.getContext('2d');
@@ -159,16 +171,13 @@ function makePreviewProps(model){
   cloud.add(puff);
   return puff;
  });
- return (action,strength,time,{head,hand,duckHeight=.28,grip=-.229})=>{
-  if(duck.parent!==head)head.add(duck);
+ return (action,strength,time,{hand,grip,smokeOrigin=defaultSmokeOrigin})=>{
   if(carrot.parent!==hand)hand.add(carrot);
-  duck.visible=action==='duck'&&strength>.01;
-  duck.position.y=duckHeight+Math.abs(Math.sin(time*9))*.08*strength;
-  duck.rotation.z=Math.sin(time*15)*.44*strength;
   carrot.visible=action==='carrot'&&strength>.01;
   carrot.position.y=grip;
   carrot.scale.setScalar(1-.27*Math.min(1,time/1.75));
   cloud.visible=action==='gas';
+  cloud.position.copy(smokeOrigin);
   if(cloud.visible) for(const [index,puff] of puffs.entries()){
    const age=time-gasCue-index*.045;
    const life=.93+index*.035;
@@ -211,10 +220,10 @@ export function initJerseyPreview(element){
    height=h;
   }
   const action=model.userData.action;
-  const wideView=action==='duck';
-  const closeup=faceView&&!wideView&&action!=='gas';
-  const center=closeup?1.36:wideView?.99:.86;
-  const viewHeight=closeup?.67:wideView?2.18:1.96;
+  const smoking=action==='smoke';
+  const closeup=faceView&&!smoking&&action!=='gas';
+  const center=closeup?1.36:smoking?1.02:.86;
+  const viewHeight=closeup?.67:smoking?2.06:1.96;
   camera.position.set(0,center+elevation*4,4);
   camera.lookAt(0,center,0);
   camera.top=viewHeight/2;
@@ -222,7 +231,7 @@ export function initJerseyPreview(element){
   camera.right=camera.top*w/h;
   camera.left=-camera.right;
   camera.updateProjectionMatrix();
-  model.rotation.y=action==='gas'?-.95:wideView?-.22:angle;
+  model.rotation.y=action==='gas'?-.95:smoking?-.86:angle;
   model.userData.animate(now,true);
   renderer.render(scene,camera);
  }
@@ -255,12 +264,12 @@ export function initJerseyPreview(element){
   setAppearance(data){model.userData.setAppearance(data);draw();},
   view(closeup){faceView=closeup;angle=closeup?0:-.22;elevation=closeup?0:.13;draw();},
   turn(){angle+=Math.PI;draw();},
-  play(action){
+  play(action,onExhale){
    const now=performance.now();
-   Object.assign(model.userData,{action,actionStart:now,until:now+2200});
+   const duration=setSupporterAction(model,action,onExhale);
    cancelAnimationFrame(frame);
    function tick(time){
-    if(time>now+2400||!element.clientWidth){
+    if(time>now+duration+120||!element.clientWidth){
      model.userData.action='idle';
      draw(time);
      return;

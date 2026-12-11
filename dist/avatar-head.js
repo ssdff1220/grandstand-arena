@@ -1,5 +1,6 @@
 import * as T from './vendor/three.js';
 import {ellipsoid, fabric, piping, pivot} from './avatar-body.js';
+import {smokeCue} from './avatar-options.mjs';
 
 const animalColors={
  sheep:['#f4eee2','#f4c9c5','#b66e78'],
@@ -43,6 +44,9 @@ export function makeHead(parent, skin) {
  const animalNose=ellipsoid(head,noseColor,0,-.025,.25,.038,.025,.022);
  const mouth=new T.Mesh(new T.BufferGeometry(),lip);
  head.add(mouth);
+ const mouthOrigin=pivot(head,0,-.104,.185);
+ const pursedMouth=ellipsoid(mouthOrigin,lip,0,0,.001,.019,.012,.006);
+ pursedMouth.visible=false;
  let mouthKey='';
  const hairTop=ellipsoid(head,hair,0,.108,-.013,.199,.135,.176);
  const hairBack=ellipsoid(head,hair,0,-.006,-.088,.191,.195,.122);
@@ -153,6 +157,8 @@ export function makeHead(parent, skin) {
   nose.scale.set(female?.025:.031,female?.028:.032,female?.023:.027).multiplyScalar(1+data.noseSize*.004);
   nose.position.z=depth+.004;
   animalNose.scale.set(.038,.025,.022).multiplyScalar(1+data.noseSize*.004);
+  const surfaceZ=depth*Math.sqrt(1-(.104/height)**2);
+  mouthOrigin.position.z=animal?.253:surfaceZ+.006;
   const nextMouth=[data.smile,depth,Boolean(animal),sleepy].join('/');
   if(mouthKey!==nextMouth){
    mouthKey=nextMouth;
@@ -194,10 +200,14 @@ export function makeHead(parent, skin) {
  }
  function express(action,strength,time){
   for(const {side,eye} of eyes){
-   const squint=action==='dance'&&side<0?.84:action==='duck'?.13:action==='gas'?.28:0;
+   const squint=action==='dance'&&side<0?.84:action==='smoke'?.42:action==='gas'?.28:0;
    eye.scale.y=eye.userData.normalHeight*(1-squint*strength);
   }
+  const smoking=action==='smoke'&&time>.44&&time<smokeCue+.68;
+  mouth.visible=!smoking;
+  pursedMouth.visible=smoking;
+  pursedMouth.scale.y=.009+.008*T.MathUtils.smoothstep(time,smokeCue-.08,smokeCue+.14);
   if(styling)styling.pony.rotation.z=Math.sin(time*9)*strength*.15;
  }
- return {head,style,express};
+ return {head,mouthOrigin,style,express};
 }

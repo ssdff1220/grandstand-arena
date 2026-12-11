@@ -72,6 +72,25 @@ export function initCrowd(overlay) {
     buzz.stop(start+.28);
     air.stop(start+.28);
   }
+  function exhale() {
+    if (muted || !context || context.state !== 'running') return;
+    const start = context.currentTime + .015;
+    const breath = context.createBufferSource();
+    const tone = context.createBiquadFilter();
+    const envelope = context.createGain();
+    breath.buffer = noise;
+    tone.type = 'bandpass';
+    tone.Q.value = .55;
+    tone.frequency.setValueAtTime(1140,start);
+    tone.frequency.exponentialRampToValueAtTime(540,start + .62);
+    envelope.gain.setValueAtTime(.001,start);
+    envelope.gain.linearRampToValueAtTime(.36,start + .047);
+    envelope.gain.exponentialRampToValueAtTime(.12,start + .28);
+    envelope.gain.exponentialRampToValueAtTime(.001,start + .66);
+    breath.connect(tone).connect(envelope).connect(master);
+    breath.start(start,Math.random());
+    breath.stop(start + .67);
+  }
   function react(type) {
     if (!(type in labels) || performance.now() - last < 250) return;
     last = performance.now();
@@ -98,5 +117,5 @@ export function initCrowd(overlay) {
     }else if(type!=='clap') voice(type,now,.95);
     if (type === 'clap') for(let i=0;i<4;i++) clap(now+i*.23);
   }
-  return {react,puff,mute(value){muted=Boolean(value); if(master) master.gain.setTargetAtTime(muted?0:.48,context.currentTime,.02);}};
+  return {react,puff,exhale,prepare:audio,mute(value){muted=Boolean(value); if(master) master.gain.setTargetAtTime(muted?0:.48,context.currentTime,.02);}};
 }

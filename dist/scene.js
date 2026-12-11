@@ -1,4 +1,5 @@
-import {supporter} from './supporter.js';
+import {setSupporterAction, supporter} from './supporter.js';
+import {makeSmokePuffs} from './avatar-smoking.js';
 export {initJerseyPreview} from './supporter.js';
 import * as T from './vendor/three.js';
 import {CSS3DRenderer,CSS3DObject} from './vendor/css3d.js';
@@ -60,24 +61,46 @@ export function initScene(stage,screenElement){
  function walk(enable){if(!enable){seat(activeSeat);return}walking=true;if(fans[activeSeat])fans[activeSeat].person.visible=false;cam.position.x=0;cam.position.y=seats[activeSeat].h+1.8}
  function step(dir){if(!walking)return;if(dir==='left'||dir==='right'){yaw+=dir==='left'?.22:-.22;return}const n=dir==='back'?-.54:.54;const x=T.MathUtils.clamp(cam.position.x-n*Math.sin(yaw),-9,9),z=T.MathUtils.clamp(cam.position.z-n*Math.cos(yaw),-8,13);if(passable(x,cam.position.z))cam.position.x=x;if(passable(cam.position.x,z))cam.position.z=z;cam.position.y=1.8+.36*T.MathUtils.clamp(Math.floor((cam.position.z+3)/2.15),0,6)}
  const particles=[],ball=new T.SphereGeometry(1,10,8);
- function effect(type,index,self){const anchor=self?cam:fans[Number(index)]?.person;if(!anchor)return;
- const smoke=type==='smoke';
- if(smoke){
-  const stick=new T.Group();
-  const paper=new T.Mesh(new T.CylinderGeometry(.007,.007,.11,10),new T.MeshStandardMaterial({color:0xf3dfbd}));
-  const ember=new T.Mesh(new T.SphereGeometry(.008,8,6),new T.MeshBasicMaterial({color:0xff7438}));
-  paper.rotation.x=Math.PI/2;ember.position.z=.055;stick.add(paper,ember);anchor.add(stick);
-  stick.position.set(self?.11:.035,self?-.12:1.36,self?-.33:.15);stick.rotation.set(.2,self?Math.PI-.6:.4,.1);
-  setTimeout(()=>{stick.removeFromParent();for(const part of stick.children){part.geometry.dispose();part.material.dispose()}},1250);
+ function effect(index,self){
+  const anchor=self?cam:fans[Number(index)]?.person;
+  if(!anchor)return;
+  const mat=new T.MeshBasicMaterial({color:0x87401d,transparent:true,depthWrite:false});
+  const obj=new T.Mesh(ball,mat);
+  obj.position.set(self?.06:0,self?-.13:1.32,self?-.54:.15);
+  anchor.add(obj);
+  if(!self)world.attach(obj);
+  particles.push({obj,start:performance.now()});
  }
- for(let i=0;i<(smoke?9:1);i++){const mat=new T.MeshBasicMaterial({color:smoke?0xdde5ec:0x87401d,transparent:true,opacity:smoke?.24:1,depthWrite:false});
- const obj=new T.Mesh(ball,mat);obj.position.set(self?.06:0,self?-.13:1.32,self?-.54:.15);anchor.add(obj);if(!self)world.attach(obj);obj.visible=false;particles.push({obj,start:performance.now()+i*95,smoke,self,i});}}
- function animateEffects(now,dt){for(let j=particles.length-1;j>=0;j--){const p=particles[j],t=(now-p.start)/1000;if(t<0)continue;if(t>1.55){p.obj.removeFromParent();p.obj.material.dispose();particles.splice(j,1);continue}p.obj.visible=true;if(p.smoke){p.obj.position.y+=dt*.23;p.obj.position.x+=dt*Math.sin(t*4+p.i)*.07;p.obj.position.z-=dt*.16;p.obj.scale.setScalar(.024+t*.085);p.obj.material.opacity=.24*(1-t/1.55)}else{p.obj.scale.set(.028,.019,.035);p.obj.position.z-=dt*.8;p.obj.position.y+=dt*(.26-2.4*t)}}}
+ function animateEffects(now,dt){
+  for(let j=particles.length-1;j>=0;j--){
+   const {obj,start}=particles[j],age=(now-start)/1000;
+   if(age>1.55){
+    obj.removeFromParent();
+    obj.material.dispose();
+    particles.splice(j,1);
+    continue;
+   }
+   obj.scale.set(.028,.019,.035);
+   obj.position.z-=dt*.8;
+   obj.position.y+=dt*(.26-2.4*age);
+  }
+ }
+ const firstPersonOrigin=new T.Vector3(.065,-.14,-.59);
+ const firstPersonDirection=new T.Vector3(.18,.085,-1).normalize();
+ let firstPersonSmoke;
  let frame,prev=performance.now();
  function render(now){const dt=Math.min((now-prev)/1000,.05);prev=now;
  const f=Number(pressed.has('w')||pressed.has('arrowup'))-Number(pressed.has('s')||pressed.has('arrowdown')),s=Number(pressed.has('d')||pressed.has('arrowright'))-Number(pressed.has('a')||pressed.has('arrowleft'));
  if(walking&&(f||s)){const ox=cam.position.x,oz=cam.position.z;cam.position.x=T.MathUtils.clamp(cam.position.x+dt*4*(s*Math.cos(yaw)-f*Math.sin(yaw)),-9,9);cam.position.z=T.MathUtils.clamp(cam.position.z+dt*4*(-f*Math.cos(yaw)-s*Math.sin(yaw)),-8,13);if(!passable(cam.position.x,oz))cam.position.x=ox;if(!passable(cam.position.x,cam.position.z))cam.position.z=oz;cam.position.y=1.8+.36*T.MathUtils.clamp(Math.floor((cam.position.z+3)/2.15),0,6)}
  cam.rotation.set(pitch,yaw,0,'YXZ');for(const {person,y} of fans){person.userData.animate?.(now);person.position.y=y+(person.userData.lift||0)}
+ const selfAction=fans[activeSeat]?.person.userData;
+ const smoking=selfAction?.action==='smoke'&&selfAction.until>now;
+ if(smoking&&!firstPersonSmoke)firstPersonSmoke=makeSmokePuffs(cam);
+ firstPersonSmoke?.(smoking?(now-selfAction.actionStart)/1000:-1,firstPersonOrigin,firstPersonDirection);
  animateEffects(now,dt);gl.render(world,cam);css.render(cssScene,cam);frame=requestAnimationFrame(render)}frame=requestAnimationFrame(render);
- return {seat,walk,step,setAppearance(index,value){fans[Number(index)]?.person.userData.setAppearance?.(value)},look(dx,dy){yaw+=dx;pitch=T.MathUtils.clamp(pitch+dy,-1.2,1.2)},react(type,index,self=false){if(type==="smoke"||type==="betel"||type==="throw"){effect(type,index,self)}const fan=fans.find(f=>f.i===Number(index));if(fan){fan.person.userData.action=type;fan.person.userData.actionStart=performance.now();fan.person.userData.until=performance.now()+(type==='sit'||type==='stand'?2400:2200)}},dispose(){cancelAnimationFrame(frame);window.removeEventListener('keydown',key);window.removeEventListener('keyup',up);window.removeEventListener('blur',blur);resize.disconnect();gl.dispose();css.domElement.remove();gl.domElement.remove()}}
+ return {seat,walk,step,setAppearance(index,value){fans[Number(index)]?.person.userData.setAppearance?.(value)},look(dx,dy){yaw+=dx;pitch=T.MathUtils.clamp(pitch+dy,-1.2,1.2)},react(type,index,self=false,onExhale){
+  if(type==='betel'||type==='throw')effect(index,self);
+  const actor=fans[Number(index)]?.person;
+  if(actor)setSupporterAction(actor,type,onExhale);
+ },dispose(){cancelAnimationFrame(frame);window.removeEventListener('keydown',key);window.removeEventListener('keyup',up);window.removeEventListener('blur',blur);resize.disconnect();gl.dispose();css.domElement.remove();gl.domElement.remove()}}
 }

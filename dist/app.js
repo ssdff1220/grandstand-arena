@@ -17,11 +17,11 @@ arena?.seat(35);
 const id=crypto.randomUUID?.()||Math.random().toString(36);
 let shared=false,muted=false,last=0;
 const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('grandstand-audience'):null;
-function receive(kind,data){if(kind==='reaction'){if(data.id!==id && Number(data.seat)!==currentSeat){const remote=data.appearance??{};const team=remote.team||data.team;arena?.setAppearance?.(Number(data.seat),{...remote,team:Object.hasOwn(teams,team)?team:null,jerseyColor:remote.jerseyColor||data.jersey})}arena?.react(data.type,data.seat,data.id===id);crowd.react(data.type)}else if(kind==='chat'){if(danmuEnabled){const line=document.createElement('span');line.className='danmu';line.style.top=(12+Math.random()*48)+'%';line.textContent=data.message;el('effects').append(line);line.addEventListener('animationend',()=>line.remove());}const li=document.createElement('li');li.textContent=(data.id===id?'你':'观众')+' · '+data.message;el('messages').append(li);if(el('messages').children.length>60)el('messages').firstChild.remove();if(!el('chatPanel').hidden)li.scrollIntoView({block:'nearest'})}}
+function receive(kind,data){if(kind==='reaction'){if(data.id!==id && Number(data.seat)!==currentSeat){const remote=data.appearance??{};const team=remote.team||data.team;arena?.setAppearance?.(Number(data.seat),{...remote,team:Object.hasOwn(teams,team)?team:null,jerseyColor:remote.jerseyColor||data.jersey})}arena?.react(data.type,data.seat,data.id===id,data.type==='smoke'?crowd.exhale:undefined);crowd.react(data.type)}else if(kind==='chat'){if(danmuEnabled){const line=document.createElement('span');line.className='danmu';line.style.top=(12+Math.random()*48)+'%';line.textContent=data.message;el('effects').append(line);line.addEventListener('animationend',()=>line.remove());}const li=document.createElement('li');li.textContent=(data.id===id?'你':'观众')+' · '+data.message;el('messages').append(li);if(el('messages').children.length>60)el('messages').firstChild.remove();if(!el('chatPanel').hidden)li.scrollIntoView({block:'nearest'})}}
 if(channel)channel.onmessage=e=>{if(!shared)receive(e.data.kind,e.data.data)};
 function send(kind,data){data.id=id;receive(kind,data);if(shared){fetch('/arena-'+(kind==='chat'?'chat':'react')+'?'+new URLSearchParams({...data,...(data.appearance?{appearance:JSON.stringify(data.appearance)}:{})}),{method:'POST'}).catch(console.warn)}else channel?.postMessage({kind,data})}
 fetch('/arena-mode').then(r=>r.text()).then(mode=>{if(mode!=='shared')return;const stream=new EventSource('/arena-events');stream.onopen=()=>shared=true;stream.onerror=()=>{shared=false;el('presence').textContent='正在重连'};stream.addEventListener('audience',e=>el('presence').textContent=e.data+' 人在场');for(const kind of ['chat','reaction'])stream.addEventListener(kind,e=>{const data=JSON.parse(e.data);if(data.id!==id)receive(kind,data)})}).catch(()=>{});
-function react(type){if(Date.now()-last<350)return;last=Date.now();send('reaction',{type,seat:seat.value,jersey:appearance.jerseyColor,team:appearance.team,appearance:{...appearance}})}
+function react(type){if(Date.now()-last<350)return;last=Date.now();if(type==='smoke')crowd.prepare();send('reaction',{type,seat:seat.value,jersey:appearance.jerseyColor,team:appearance.team,appearance:{...appearance}})}
 const buttons=[...document.querySelectorAll('[data-type]')];for(const b of buttons)b.onclick=()=>react(b.dataset.type);
 el('chatForm').onsubmit=e=>{e.preventDefault();const message=el('msg').value.trim();if(message)send('chat',{message});el('msg').value=''};
 el('mute').onclick=()=>{muted=!muted;crowd.mute(muted);el('mute').textContent='观众音效 · '+(muted?'关':'开')};
@@ -140,7 +140,8 @@ for(const button of document.querySelectorAll('[data-preview-action]')){
  button.onclick=()=>{
   if(!preview)return;
   const action=button.dataset.previewAction;
-  preview.play(action);
+  if(action==='smoke')crowd.prepare();
+  preview.play(action,action==='smoke'?crowd.exhale:undefined);
   if(action==='gas')crowd.puff(gasCue);
  };
 }
