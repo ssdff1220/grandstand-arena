@@ -47,6 +47,7 @@ const phrases=[
  '错哥 我们虾了','翻了翻了','开了你🐲吗',
  '别急，有钳！','这都能接？','半场开香槟','这把我奶的','把把起大狙，把把没经济','保枪也是战术','一滴血也是满状态','教练正在热身','这烟里有人！','牛逼','漂！漂！漂！','下一张图：飞机场','发送他们的房子','真他妈菜','傻逼'];
 const voiceClips = new Map([
+ ['lets go！ lets go！', {label:'lets go！ lets go！', file:'kangkang-lets-go.mp3'}],
  ['kskbl', {label:'康神开播啦', file:'kskbl.mp3'}],
  ['zdjd', {label:'真的假的', file:'zdjd.mp3'}],
  ['我能打上海major！', {label:'我能打上海 Major！', file:'shanghai-major.mp3'}]
