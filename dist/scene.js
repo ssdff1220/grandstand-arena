@@ -4,39 +4,53 @@ import {CSS3DRenderer,CSS3DObject} from './vendor/css3d.js';
 import {GLTFLoader} from './vendor/loader.js';
 import {ROOM_CAPACITIES, movePlayer, roomForCapacity, routeToSeat, rowFloorStart, walkwayHeight} from './venue-layout.mjs';
 import {createVenuePlayers} from './venue-players.js';
-import {DEFAULT_THEME} from './venue-themes.mjs';
+import {DEFAULT_THEME, VENUE_THEMES} from './venue-themes.mjs';
+import {buildThemeDecor, VENUE_FINISHES} from './venue-theme-decor.js';
 export function initScene(stage,screenElement){
  const world=new T.Scene(), cssScene=new T.Scene(), cam=new T.PerspectiveCamera(53,1,.1,100);
  const gl=new T.WebGLRenderer({antialias:true,alpha:true}), css=new CSS3DRenderer();
- world.background=new T.Color(0x101321);world.fog=new T.FogExp2(0x17182c,.024);
+ world.background=new T.Color();world.fog=new T.FogExp2();
  gl.setPixelRatio(Math.min(devicePixelRatio,1.6));
  for(const el of [gl.domElement,css.domElement]){Object.assign(el.style,{position:'absolute',inset:'0',overflow:'hidden'});stage.append(el)}
  css.domElement.style.pointerEvents='none';
  Object.assign(screenElement.style,{width:'960px',height:'540px',pointerEvents:'auto'});
  const panel=new CSS3DObject(screenElement);cssScene.add(panel);
  world.add(cam);
- world.add(new T.HemisphereLight(0xe3deff,0x47335c,2.3));
- const sun=new T.DirectionalLight(0xffe8d8,2);sun.position.set(-5,10,-5);world.add(sun);
+ const ambient=new T.HemisphereLight(0xffffff,0xffffff,2.3);
+ const sun=new T.DirectionalLight(0xffffff,2);sun.position.set(-5,10,-5);
+ world.add(ambient,sun);
  const cube=new T.BoxGeometry(),mats=new Map();
+ function material(color,glow){
+   const key=color+':'+glow;
+   if(!mats.has(key)) mats.set(key,glow?new T.MeshBasicMaterial({color}):new T.MeshStandardMaterial({color,roughness:.65}));
+   return mats.get(key);
+ }
  function block(x,y,z,w,h,d,color,glow=false,parent){
- const key=color+':'+glow;if(!mats.has(key)) mats.set(key,glow?new T.MeshBasicMaterial({color}):new T.MeshStandardMaterial({color,roughness:.65}));
- const obj=new T.Mesh(cube,mats.get(key));obj.scale.set(w,h,d);obj.position.set(x,y,z);parent.add(obj);return obj}
- const roomGroups=new Map(),chairGroups=new Map();
+ const obj=new T.Mesh(cube,material(color,glow));obj.scale.set(w,h,d);obj.position.set(x,y,z);parent.add(obj);return obj}
+ const roomGroups=new Map(),chairGroups=new Map(),roomStyles=new Map();
  function buildRoom(capacity){
    const room=roomForCapacity(capacity),group=new T.Group(),halfWidth=room.width/2;
    world.add(group);roomGroups.set(capacity,group);
-   block(0,-.21,(room.minZ+room.maxZ)/2,room.width,.4,room.depth,0x252634,false,group);
+   const surfaces=[], decorations=new Map();
+   roomStyles.set(capacity,{surfaces,decorations});
+   function surface(finish,x,y,z,w,h,d,glow=false){
+     const mesh=block(x,y,z,w,h,d,VENUE_FINISHES[DEFAULT_THEME][finish],glow,group);
+     surfaces.push({mesh,finish,glow});
+     return mesh;
+   }
+   surface('floor',0,-.21,(room.minZ+room.maxZ)/2,room.width,.4,room.depth);
    block(0,room.screenHeight/2+1,room.screenZ-.3,room.screenWidth+.6,room.screenHeight+1,.6,0x22212e,false,group);
    block(0,room.screenHeight/2+1,room.screenZ-.1,room.screenWidth,room.screenHeight,.24,0x687285,false,group);
    for(const side of [-1,1]){
-     block(side*(halfWidth-.2),5,(room.minZ+room.maxZ)/2,.4,12,room.depth,0x29283b,false,group);
+     const edge=side>0?'right':'left';
+     surface('wall',side*(halfWidth-.2),5,(room.minZ+room.maxZ)/2,.4,12,room.depth);
      const lightCount=Math.max(5,Math.floor(room.depth/2));
      for(let i=0;i<lightCount;i++){
        const z=room.minZ+1.4+i*(room.depth-2.8)/(lightCount-1);
-       block(side*(halfWidth-.55),4.5,z,.28,8,.68,i%2?0x43354d:0x29293c,false,group);
-       if(i%3===0){const light=block(side*(halfWidth-.82),4.7,z,.09,5,.09,side>0?0xff7354:0x8b9eff,true,group);light.rotation.x=-.32}
+       surface(i%2?'accentPier':'pier',side*(halfWidth-.55),4.5,z,.28,8,.68);
+       if(i%3===0){const light=surface(edge+'WallLight',side*(halfWidth-.82),4.7,z,.09,5,.09,true);light.rotation.x=-.32}
      }
-     for(let i=0;i<3;i++)block(side*(halfWidth-2.2+i*.58),room.screenHeight/2+1,room.screenZ,.11,room.screenHeight*.75-i*.6,.1,side>0?0xff785a:0x9eabff,true,group);
+     for(let i=0;i<3;i++)surface(edge+'ScreenLight',side*(halfWidth-2.2+i*.58),room.screenHeight/2+1,room.screenZ,.11,room.screenHeight*.75-i*.6,.1,true);
    }
    const rows=[];
    for(const seat of room.seats)if(!rows.some(row=>row.row===seat.row))rows.push(seat);
@@ -45,14 +59,14 @@ export function initScene(stage,screenElement){
      const row=rows[index],next=rows[index+1],startZ=rowFloorStart(row.row,room.seats);
      const endZ=next?rowFloorStart(next.row,room.seats):room.maxZ;
      const depth=endZ-startZ;
-     block(0,(row.height-.4)/2,(startZ+endZ)/2,room.width,row.height+.4,depth,0x32303f,false,group);
-     for(const [side,color] of [[-1,0x58d8d0],[1,0xff785a]]){
-       block(side*room.centerAisleHalfWidth,row.height+.018,(startZ+endZ)/2,.045,.035,depth-.07,color,true,group);
-       block(side*room.sideAisleEdge,row.height+.018,(startZ+endZ)/2,.035,.028,depth-.07,color,true,group);
-       block(side*room.sideAisleCenter,row.height+.018,startZ+.035,1.25,.035,.06,color,true,group);
+     surface('tiers',0,(row.height-.4)/2,(startZ+endZ)/2,room.width,row.height+.4,depth);
+     for(const [side,finish] of [[-1,'leftAisle'],[1,'rightAisle']]){
+       surface(finish,side*room.centerAisleHalfWidth,row.height+.018,(startZ+endZ)/2,.045,.035,depth-.07,true);
+       surface(finish,side*room.sideAisleEdge,row.height+.018,(startZ+endZ)/2,.035,.028,depth-.07,true);
+       surface(finish,side*room.sideAisleCenter,row.height+.018,startZ+.035,1.25,.035,.06,true);
      }
      const accessHeight=walkwayHeight(row.approachZ,room.seats);
-     for(const x of [-room.centerAisleHalfWidth-.2,room.centerAisleHalfWidth+.2])block(x,accessHeight+.02,row.approachZ,.26,.028,.065,0xbce6ea,true,group);
+     for(const x of [-room.centerAisleHalfWidth-.2,room.centerAisleHalfWidth+.2])surface('rowMarker',x,accessHeight+.02,row.approachZ,.26,.028,.065,true);
    }
    for(const seat of room.seats){
      const chair=new T.Group();chair.position.set(seat.x,seat.height,seat.z);
@@ -62,6 +76,13 @@ export function initScene(stage,screenElement){
      group.add(chair);chairGroups.set(seat,chair);
    }
    for(const side of [-1,1])block(side*(halfWidth/2),5,room.entrance.z+2,halfWidth/2,10,.6,0x202633,false,group);
+   for(const theme of Object.keys(VENUE_THEMES)){
+     if(theme===DEFAULT_THEME)continue;
+     const decor=new T.Group();
+     buildThemeDecor(theme,room,decor);
+     decorations.set(theme,decor);
+     group.add(decor);
+   }
  }
  for(const capacity of ROOM_CAPACITIES)buildRoom(capacity);
  let activeTheme, activeRoom, activeSeats;
@@ -76,6 +97,16 @@ export function initScene(stage,screenElement){
    stage.dataset.roomDepth=String(activeRoom.depth);
    stage.dataset.screenWidth=String(activeRoom.screenWidth);
    for(const [roomCapacity,group] of roomGroups)group.visible=roomCapacity===capacity;
+   const finish=VENUE_FINISHES[theme];
+   const {surfaces,decorations}=roomStyles.get(capacity);
+   for(const {mesh,finish: surfaceKey,glow} of surfaces)mesh.material=material(finish[surfaceKey],glow);
+   for(const [decorTheme,group] of decorations)group.visible=decorTheme===theme;
+   world.background.setHex(finish.backdrop);
+   world.fog.color.setHex(finish.fog);
+   world.fog.density=finish.fogDensity;
+   ambient.color.setHex(finish.sky);
+   ambient.groundColor.setHex(finish.ground);
+   sun.color.setHex(finish.keyLight);
    panel.scale.setScalar(activeRoom.screenWidth/960);
    panel.position.set(0,activeRoom.screenHeight/2+1,activeRoom.screenZ);
    if (hadRoom) reset();

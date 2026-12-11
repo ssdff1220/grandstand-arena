@@ -1,4 +1,5 @@
 import os
+from base64 import b64encode
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -35,6 +36,74 @@ def walk_until(page, key, axis, target, sign):
         )
     finally:
         page.keyboard.up(key)
+
+
+def count_floor_pixels(page, theme):
+    screenshot = page.locator("#stage").screenshot(animations="disabled")
+    png = b64encode(screenshot).decode("ascii")
+    return page.evaluate("""async ({png, theme}) => {
+        const image = new Image();
+        image.src = `data:image/png;base64,${png}`;
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = image.width;
+        canvas.height = image.height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(image, 0, 0);
+        const {data} = ctx.getImageData(canvas.width * .12, canvas.height * .46,
+            canvas.width * .76, canvas.height * .54);
+        let count = 0;
+        for (let i = 0; i < data.length; i += 4) {
+            const [r, g, b] = data.subarray(i, i + 3);
+            if (theme === 'football' && g >= 54 && g > r * 1.3 && g > b * 1.15) count++;
+        }
+        return count;
+    }""", {"png": png, "theme": theme})
+
+
+@pytest.mark.parametrize("theme", ["football"])
+@pytest.mark.parametrize("capacity,side_x,front_z,rear_z,row_z,seat_x,label,next_seat", [
+    (6, 2.5, -3, 8.8, 1.82, 1.5, "C05", "B04"),
+    (16, -4.25, -1.6, 14.8, 5.58, -3.05, "D03", "B05"),
+])
+def test_sports_room_walks_both_sides_and_sits(theme, capacity, side_x, front_z, rear_z, row_z, seat_x, label, next_seat):
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(headless=True, args=WEBGL_ARGS)
+        page = browser.new_page(viewport={"width": 1120, "height": 780})
+        open_venue(page)
+        page.get_by_label("场馆主题").select_option(theme)
+        page.get_by_label("房间人数上限").select_option(str(capacity))
+        stage = page.locator("#stage")
+        expect(stage).to_have_attribute("data-venue-theme", theme)
+        expect(stage).to_have_attribute("data-visible-players", "0")
+        expect(page.locator("#presence")).to_have_text(f"1 / {capacity} 人")
+        assert count_floor_pixels(page, theme) > 1200, f"{theme} floor should be visible from the entrance"
+
+        page.get_by_role("button", name="座位图").click()
+        expect(page.locator("#seatMap button[data-seat]")).to_have_count(capacity)
+        page.get_by_role("button", name="关闭座位图").click()
+        page.get_by_role("button", name="视野跟随", exact=True).click()
+        page.get_by_role("button", name="从入口进入").click()
+        walk_until(page, "w", 1, front_z, -1)
+        right = side_x > 0
+        walk_until(page, "a" if right else "d", 0, -side_x, -1 if right else 1)
+        walk_until(page, "s", 1, rear_z, 1)
+        walk_until(page, "d" if right else "a", 0, side_x, 1 if right else -1)
+        walk_until(page, "w", 1, row_z, -1)
+        walk_until(page, "a" if right else "d", 0, seat_x, -1 if right else 1)
+        sit = page.get_by_role("button", name=f"坐下 · {label}", exact=True)
+        expect(sit).to_be_visible()
+        sit.click()
+        expect(page.locator("#seatStatus")).to_have_text(f"{label} · 已入座")
+        page.get_by_role("button", name="离座", exact=True).click()
+        expect(sit).to_be_visible()
+        expect(page.locator("#seatStatus")).to_have_text("在过道")
+
+        choose_seat(page, next_seat)
+        expect(page.locator("#seatStatus")).to_have_text(f"{next_seat} · 已入座", timeout=18000)
+        page.get_by_role("button", name="离座", exact=True).click()
+        expect(page.locator("#seatStatus")).to_have_text("在过道")
+        browser.close()
 
 
 @pytest.mark.parametrize("capacity,side_x,row_z,seat_x,label", [
@@ -153,15 +222,19 @@ def test_view_follow_can_be_disabled_and_seat_map_fits_a_phone():
         browser.close()
 
 
-def test_two_viewers_see_occupancy_and_can_switch_room_capacity():
+@pytest.mark.parametrize("theme", ["esports", "football"])
+def test_two_viewers_see_occupancy_and_can_switch_room_capacity(theme):
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(headless=True, args=WEBGL_ARGS)
         first = browser.new_page(viewport={"width": 1000, "height": 750})
         second = browser.new_page(viewport={"width": 1000, "height": 750})
         open_venue(first)
+        first.get_by_label("场馆主题").select_option(theme)
+        expect(first.locator("#presence")).to_have_text("1 / 6 人")
         first.wait_for_timeout(500)
         expect(first.locator("#stage")).to_have_attribute("data-visible-players", "0")
         second.goto(URL, wait_until="domcontentloaded")
+        second.get_by_label("场馆主题").select_option(theme)
         expect(second.locator("#presence")).to_have_text("2 / 6 人", timeout=8000)
         capacity = second.get_by_label("房间人数上限")
         expect(capacity).to_be_visible()
@@ -186,6 +259,7 @@ def test_two_viewers_see_occupancy_and_can_switch_room_capacity():
         capacity.select_option("16")
         expect(second.locator("#presence")).to_have_text("1 / 16 人")
         expect(first.locator("#presence")).to_have_text("1 / 6 人")
+        expect(second.locator("#stage")).to_have_attribute("data-venue-theme", theme)
         expect(first.locator("#stage")).to_have_attribute("data-room-width", "11.2")
         expect(second.locator("#stage")).to_have_attribute("data-room-width", "19.6")
         expect(first.locator("#stage")).to_have_attribute("data-room-depth", "25.3")
