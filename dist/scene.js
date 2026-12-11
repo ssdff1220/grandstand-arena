@@ -4,6 +4,7 @@ import {CSS3DRenderer,CSS3DObject} from './vendor/css3d.js';
 import {GLTFLoader} from './vendor/loader.js';
 import {ROOM_CAPACITIES, movePlayer, roomForCapacity, routeToSeat, rowFloorStart, walkwayHeight} from './venue-layout.mjs';
 import {createVenuePlayers} from './venue-players.js';
+import {DEFAULT_THEME} from './venue-themes.mjs';
 export function initScene(stage,screenElement){
  const world=new T.Scene(), cssScene=new T.Scene(), cam=new T.PerspectiveCamera(53,1,.1,100);
  const gl=new T.WebGLRenderer({antialias:true,alpha:true}), css=new CSS3DRenderer();
@@ -63,20 +64,23 @@ export function initScene(stage,screenElement){
    for(const side of [-1,1])block(side*(halfWidth/2),5,room.entrance.z+2,halfWidth/2,10,.6,0x202633,false,group);
  }
  for(const capacity of ROOM_CAPACITIES)buildRoom(capacity);
- let activeCapacity,activeRoom,activeSeats;
- function setRoomCapacity(capacity) {
-   if(activeCapacity===capacity)return;
-   const hadCapacity=activeCapacity!==undefined;
-   activeCapacity=capacity;activeRoom=roomForCapacity(capacity);activeSeats=activeRoom.seats;
+ let activeTheme, activeRoom, activeSeats;
+ function setVenue(theme, capacity) {
+   if (activeTheme === theme && activeRoom?.capacity === capacity) return;
+   const hadRoom = Boolean(activeRoom);
+   activeTheme = theme;
+   activeRoom = roomForCapacity(capacity);
+   activeSeats = activeRoom.seats;
+   stage.dataset.venueTheme = theme;
    stage.dataset.roomWidth=String(activeRoom.width);
    stage.dataset.roomDepth=String(activeRoom.depth);
    stage.dataset.screenWidth=String(activeRoom.screenWidth);
    for(const [roomCapacity,group] of roomGroups)group.visible=roomCapacity===capacity;
    panel.scale.setScalar(activeRoom.screenWidth/960);
    panel.position.set(0,activeRoom.screenHeight/2+1,activeRoom.screenZ);
-   if(hadCapacity)reset();
+   if (hadRoom) reset();
  }
- setRoomCapacity(ROOM_CAPACITIES[0]);
+ setVenue(DEFAULT_THEME, ROOM_CAPACITIES[0]);
 
  const loader=new GLTFLoader();
  function fit(model,height){const b=new T.Box3().setFromObject(model),size=b.getSize(new T.Vector3()),center=b.getCenter(new T.Vector3());const group=new T.Group();model.position.sub(new T.Vector3(center.x,b.min.y,center.z));group.add(model);group.scale.setScalar(height/size.y);return group}
@@ -190,6 +194,7 @@ export function initScene(stage,screenElement){
    transition = null;
    seatedSeat = null;
    entered = false;
+   drag = null;
    mousePosition = null;
    pressed.clear();
    cam.position.set(activeRoom.entrance.x, standingHeight(activeRoom.entrance.z), activeRoom.entrance.z);
@@ -331,7 +336,7 @@ export function initScene(stage,screenElement){
  frame = requestAnimationFrame(render);
 
  return {
-   enter, goToSeat, leaveSeat, stopWalking, state, step, look, reset, setRoomCapacity, setMouseLook,
+   enter, goToSeat, leaveSeat, stopWalking, state, step, look, reset, setVenue, setMouseLook,
    syncPlayers: roomPlayers.sync, movePlayer: roomPlayers.move,
    react(type, id, self = false) {
      if (type === 'smoke' || type === 'betel') effect(type, id, self);

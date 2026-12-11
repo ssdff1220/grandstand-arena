@@ -16,12 +16,14 @@ async function startServer(t) {
     server.close();
   });
 
-  return async function connect(capacity) {
+  return async function connect(capacity, theme, expectedStatus = 200) {
     const session = randomBytes(16).toString('hex');
     const query = new URLSearchParams({capacity, session});
+    if (theme !== undefined) query.set('theme', theme);
     const controller = new AbortController();
     const stream = await fetch(`${address}events?${query}`, {signal: controller.signal});
-    assert.equal(stream.status, 200);
+    assert.equal(stream.status, expectedStatus);
+    if (!stream.ok) return;
     const reader = stream.body.pipeThrough(new TextDecoderStream()).getReader();
     let pending = '';
 
@@ -42,12 +44,32 @@ async function startServer(t) {
       nextEvent,
       close: () => controller.abort(),
       send: (action, fields = {}) => fetch(
-        `${address}action?${new URLSearchParams({...fields, capacity, session, action})}`,
+        `${address}action?${new URLSearchParams({...Object.fromEntries(query), ...fields, action})}`,
         {method: 'POST'},
       ),
     };
   };
 }
+
+test('separates rooms of the same capacity by theme and defaults old clients to esports', {timeout: 8000}, async t => {
+  const connect = await startServer(t);
+  const esports = await connect(6, 'esports');
+  const football = await connect(6, 'football');
+  assert.equal(esports.first.data.players.length, 1);
+  assert.equal(football.first.data.players.length, 1);
+  assert.equal(esports.first.data.theme, 'esports');
+  assert.equal(football.first.data.theme, 'football');
+  assert.equal((await esports.send('reserve', {seatId: 'B04'})).status, 204);
+  assert.equal((await football.send('reserve', {seatId: 'B04'})).status, 204);
+
+  const legacy = await connect(6);
+  assert.equal(legacy.first.data.theme, 'esports');
+  assert.equal(legacy.first.data.players.length, 2);
+  assert.equal((await legacy.send('reserve', {seatId: 'B04'})).status, 409);
+  assert.equal((await esports.send('reserve', {theme: 'football', seatId: 'B05'})).status, 403);
+  assert.equal((await legacy.send('reserve', {theme: 'toString', seatId: 'B04'})).status, 400);
+  await connect(6, 'unknown', 400);
+});
 
 test('keeps 6- and 16-person rooms separate and caps admissions', {timeout: 8000}, async t => {
   const connect = await startServer(t);

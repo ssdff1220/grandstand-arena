@@ -1,5 +1,9 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>看台 · 直播竞技场</title><link rel="stylesheet" href="ui.css"><body>
-<header><div class="brand"><i>◩</i> 看台 <small>GRANDSTAND</small></div><button id="castNow">投屏</button><button id="mouseLookToggle" type="button" aria-label="视野跟随" aria-pressed="true">视野跟随 · 开</button><button id="teamToggle">主队</button><button id="statsToggle">比赛数据</button><button id="chatToggle">聊天</button><button id="settings">登录 / 直播源</button><button id="full">全屏</button></header>
+<header>
+  <div class="brand"><i>◩</i> 看台 <small>GRANDSTAND</small></div>
+  <label class="venue-theme" for="venueTheme">场馆主题 <select id="venueTheme"></select></label>
+  <button id="castNow">投屏</button><button id="mouseLookToggle" type="button" aria-label="视野跟随" aria-pressed="true">视野跟随 · 开</button><button id="teamToggle">主队</button><button id="statsToggle">比赛数据</button><button id="chatToggle">聊天</button><button id="settings">登录 / 直播源</button><button id="full">全屏</button>
+</header>
 <main id="stage" aria-label="互动竞技场"><div id="screen"></div></main><div id="effects"></div>
 <aside id="teamPanel" hidden><h2>我的角色<button class="dismiss">关闭</button></h2><div id="jerseyPreview"></div><label>角色阵营 <select id="faction"><option value="ct">反恐精英 · CT</option><option value="t">恐怖分子 · T</option></select></label><label>支持的主队 <select id="team"></select></label><label>队服颜色 <input id="jerseyColor" type="color" value="#ff8038"></label></aside>
 <aside id="statsPanel" hidden><h2>比赛数据<button class="dismiss">关闭</button></h2><div id="stats"></div></aside>

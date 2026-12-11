@@ -1,5 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import {isAtSeatApproach, isWalkable, ROOM_CAPACITIES, seatsForRoom} from './dist/venue-layout.mjs';
+import {DEFAULT_THEME, VENUE_THEMES} from './dist/venue-themes.mjs';
 
 const reactionTypes = new Set(['cheer', 'oooh', 'clap', 'nooo', 'flare', 'smoke', 'betel']);
 
@@ -32,7 +33,7 @@ function broadcast(room, event, data) {
 function publishSeats(room) {
   const players = Array.from(room.members.values(), member => member.player);
   for (const {response, player} of room.members.values()) {
-    sendEvent(response, 'room', {capacity: room.capacity, selfId: player.id, players});
+    sendEvent(response, 'room', {theme: room.theme, capacity: room.capacity, selfId: player.id, players});
   }
 }
 
@@ -40,7 +41,7 @@ function join(room, session, response) {
   openStream(response);
   const existing = room.members.get(session);
   if (!existing && room.members.size === room.capacity) {
-    sendEvent(response, 'full', {capacity: room.capacity});
+    sendEvent(response, 'full', {theme: room.theme, capacity: room.capacity});
     response.end();
     return;
   }
@@ -136,14 +137,15 @@ function applyAction(room, member, params) {
 }
 
 export function createVenueRoomHandler() {
-  const rooms = new Map(ROOM_CAPACITIES.map(capacity => [
-    String(capacity), {capacity, seats: seatsForRoom(capacity), members: new Map()},
-  ]));
+  const rooms = new Map(Object.keys(VENUE_THEMES).flatMap(theme => ROOM_CAPACITIES.map(capacity => [
+    `${theme}:${capacity}`, {theme, capacity, seats: seatsForRoom(capacity), members: new Map()},
+  ])));
   return function handleVenueRoom(request, response, url) {
     if (!url.pathname.startsWith('/arena-room/')) return false;
 
     const {searchParams} = url;
-    const room = rooms.get(searchParams.get('capacity'));
+    const theme = searchParams.get('theme') ?? DEFAULT_THEME;
+    const room = rooms.get(`${theme}:${searchParams.get('capacity')}`);
     const session = searchParams.get('session');
     const origin = request.headers.origin;
     const sameOrigin = !origin || ['http://', 'https://'].some(scheme => origin === scheme + request.headers.host);

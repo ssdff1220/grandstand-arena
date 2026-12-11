@@ -1,4 +1,5 @@
 import os
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from playwright.sync_api import expect, sync_playwright
@@ -193,4 +194,83 @@ def test_two_viewers_see_occupancy_and_can_switch_room_capacity():
         expect(second.locator('button[data-seat="E06"]')).to_be_enabled()
         expect(seat).to_have_attribute("data-state", "available")
         expect(second.locator("#stage")).to_have_attribute("data-visible-players", "0")
+        browser.close()
+
+
+def test_switching_theme_rejoins_room_without_replacing_the_screen():
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(headless=True, args=WEBGL_ARGS)
+        first = browser.new_page(viewport={"width": 1120, "height": 780})
+        second = browser.new_page(viewport={"width": 1120, "height": 780})
+        open_venue(first)
+        first.locator("#roomCapacity").select_option("16")
+        expect(first.locator("#presence")).to_have_text("1 / 16 人")
+        open_venue(second)
+        second.locator("#roomCapacity").select_option("16")
+        expect(second.locator("#presence")).to_have_text("2 / 16 人")
+
+        follow = first.get_by_role("button", name="视野跟随", exact=True)
+        follow.click()
+        first.evaluate("""() => {
+            window.testPlayer = document.createElement('video');
+            testPlayer.id = 'test-player';
+            document.querySelector('#screen').append(testPlayer);
+        }""")
+        choose_seat(first, "B04")
+        second.get_by_role("button", name="座位图").click()
+        old_seat = second.locator('button[data-seat="B04"]')
+        expect(old_seat).to_have_attribute("data-state", "reserved")
+
+        first.get_by_label("场馆主题").select_option("football", timeout=3000)
+        expect(first.locator("#stage")).to_have_attribute("data-venue-theme", "football")
+        expect(first.locator("#roomCapacity")).to_have_value("16")
+        expect(first.locator("#seatStatus")).to_have_text("在入口")
+        expect(first.locator("#presence")).to_have_text("1 / 16 人")
+        expect(first.locator("#stage")).to_have_attribute("data-visible-players", "0")
+        expect(follow).to_have_attribute("aria-pressed", "false")
+        assert first.evaluate("testPlayer === document.querySelector('#screen #test-player')")
+        first.get_by_role("button", name="座位图").click()
+        expect(first.locator("#seatMap button[data-seat]")).to_have_count(16)
+        expect(first.locator('button[data-seat="B04"]')).to_have_attribute("data-state", "available")
+
+        expect(second.locator("#presence")).to_have_text("1 / 16 人")
+        expect(old_seat).to_have_attribute("data-state", "available")
+        old_seat.click()
+        expect(second.locator("#seatStatus")).to_have_text("B04 · 已入座", timeout=18000)
+        browser.close()
+
+
+def test_switching_theme_during_seat_selection():
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(headless=True, args=WEBGL_ARGS)
+        page = browser.new_page(viewport={"width": 1120, "height": 780})
+        open_venue(page)
+        theme = page.get_by_label("场馆主题")
+        expect(theme).to_have_value("esports", timeout=3000)
+        delayed = []
+        action_pattern = "**/arena-room/action?*action=reserve"
+        page.route(action_pattern, lambda route: delayed.append(route), times=1)
+        page.get_by_role("button", name="座位图").click()
+        with page.expect_request(action_pattern):
+            page.locator('button[data-seat="B04"]').click()
+        page.keyboard.press("Escape")
+        with page.expect_request("**/arena-room/events?*") as football_join:
+            theme.select_option("football")
+        expect(page.locator("#stage")).to_have_attribute("data-venue-theme", "football")
+        expect(page.locator("#presence")).to_have_text("1 / 6 人")
+        with page.expect_request("**/arena-room/events?*") as esports_join:
+            theme.select_option("esports")
+        expect(page.locator("#stage")).to_have_attribute("data-venue-theme", "esports")
+        expect(page.locator("#presence")).to_have_text("1 / 6 人")
+
+        def session(request):
+            return parse_qs(urlsplit(request.url).query)["session"][0]
+
+        assert len({session(delayed[0].request), session(football_join.value), session(esports_join.value)}) == 3
+        with page.expect_response(action_pattern) as stale_reservation:
+            delayed[0].continue_()
+        assert stale_reservation.value.status == 403
+        expect(page.locator("#seatStatus")).to_have_text("在入口")
+        page.get_by_role("button", name="座位图").click()
+        expect(page.locator('button[data-seat="B04"]')).to_have_attribute("data-state", "available")
         browser.close()

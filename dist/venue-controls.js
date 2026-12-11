@@ -1,5 +1,6 @@
 import {ROOM_CAPACITIES, ROW_COUNT, SEATS_PER_ROW, routeToSeat, seatsForRoom, walkwayHeight} from './venue-layout.mjs';
 import {createVenueRoom} from './venue-room.js';
+import {DEFAULT_THEME, VENUE_THEMES} from './venue-themes.mjs';
 
 const seatStateNames = {available: '空座', reserved: '前往中', occupied: '已占用', mine: '我的座位'};
 const chooseHint = '点空座自动入座。点已占用的座位查看观众。';
@@ -12,10 +13,11 @@ function seatIsWithinReach({x, z}, seat, seats) {
   return Boolean(route?.every(point => distanceFromApproach(point) <= seatReach));
 }
 
-export function initVenueControls({arena, getAppearance, receive}) {
+export function initVenueControls({arena, getAppearance, receive, clearRoomMessages}) {
   const el = id => document.getElementById(id);
   const dialog = el('seatMap');
   const roomSelect = el('roomCapacity');
+  const themeSelect = el('venueTheme');
   const status = el('seatStatus');
   const walkToggle = el('walkToggle');
   const walkTools = el('walkTools');
@@ -33,6 +35,10 @@ export function initVenueControls({arena, getAppearance, receive}) {
   for (const capacity of ROOM_CAPACITIES) {
     roomSelect.add(new Option(`${capacity} 人房`, String(capacity)));
   }
+  for (const [theme, label] of Object.entries(VENUE_THEMES)) {
+    themeSelect.add(new Option(label, theme));
+  }
+  themeSelect.value = DEFAULT_THEME;
 
   function renderSeatMap(capacity) {
     const seats = seatsForRoom(capacity);
@@ -84,7 +90,7 @@ export function initVenueControls({arena, getAppearance, receive}) {
 
     const occupant = occupants.get(inspectedSeat);
     let details = chooseHint;
-    if (room.status === 'full') details = '房间已满。可重新加入，或关闭座位图后在底部切换房间。';
+    if (room.status === 'full') details = '房间已满。可重新加入，或关闭座位图后切换主题或人数。';
     else if (room.status === 'connecting') details = '正在连接房间。';
     else if (!arena) details = '三维场景暂时无法加载。';
     else if (occupant) {
@@ -96,20 +102,22 @@ export function initVenueControls({arena, getAppearance, receive}) {
   }
 
   function update(next) {
-    const changedCapacity = room && room.capacity !== next.capacity;
-    if (!room || changedCapacity) {
-      renderSeatMap(next.capacity);
-      arena?.setRoomCapacity(next.capacity);
-    }
-    if (changedCapacity) joinedId = undefined;
+    const changedRoom = room && (room.theme !== next.theme || room.capacity !== next.capacity);
     const changedIdentity = next.status === 'joined' && joinedId && joinedId !== next.selfId;
-    const changedRoom = changedCapacity || changedIdentity;
-    if (changedRoom) {
+    if (changedRoom || changedIdentity) {
       selectedSeat = null;
       inspectedSeat = null;
       lastPosition = null;
       seatNotice = null;
-      arena?.reset();
+      if (dialog.open) dialog.close();
+    }
+    if (changedRoom) {
+      joinedId = undefined;
+      clearRoomMessages();
+    } else if (changedIdentity) arena?.reset();
+    if (!room || changedRoom) {
+      renderSeatMap(next.capacity);
+      arena?.setVenue(next.theme, next.capacity);
     }
     room = next;
     if (room.status === 'joined' && room.selfId) joinedId = room.selfId;
@@ -280,13 +288,18 @@ export function initVenueControls({arena, getAppearance, receive}) {
     dialog.showModal();
   });
   el('closeSeatMap').addEventListener('click', () => dialog.close());
-  roomSelect.addEventListener('change', () => void client.join(Number(roomSelect.value)));
-  el('retryRoom').addEventListener('click', () => void client.join(Number(roomSelect.value)));
+  function joinSelectedRoom() {
+    void client.join({theme: themeSelect.value, capacity: Number(roomSelect.value)});
+  }
+  roomSelect.addEventListener('change', joinSelectedRoom);
+  themeSelect.addEventListener('change', joinSelectedRoom);
+  el('retryRoom').addEventListener('click', joinSelectedRoom);
   if (channel) channel.onmessage = ({data}) => {
-    if (room?.status === 'local' && (data.capacity ?? 6) === room.capacity) receive(data.kind, data.data, false);
+    if (room?.status === 'local' && (data.theme ?? DEFAULT_THEME) === room.theme &&
+        (data.capacity ?? ROOM_CAPACITIES[0]) === room.capacity) receive(data.kind, data.data, false);
   };
 
-  void client.join(ROOM_CAPACITIES[0]);
+  joinSelectedRoom();
   syncControls();
   setInterval(syncControls, 100);
   return {
@@ -294,9 +307,9 @@ export function initVenueControls({arena, getAppearance, receive}) {
       if (room.status === 'joined') void client.action('appear', getAppearance());
     },
     send(kind, data) {
-      if (room.status === 'full') return;
+      if (room.status !== 'joined' && room.status !== 'local') return;
       receive(kind, {...data, id: room.selfId}, true);
-      if (room.status === 'local') channel?.postMessage({kind, data, capacity: room.capacity});
+      if (room.status === 'local') channel?.postMessage({kind, data, theme: room.theme, capacity: room.capacity});
       else void client.action(kind, data);
     },
   };

@@ -1,46 +1,49 @@
 export function createVenueRoom({update, receive}) {
-  const session = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
   const availability = fetch(new URL('./arena-mode', import.meta.url))
     .then(response => response.ok && response.headers.get('X-Venue-Rooms') === '1')
     .catch(() => false);
   let stream;
+  let session;
   let revision = 0;
   let state;
 
-  function publish(status, capacity, members = {}) {
-    state = {status, capacity, selfId: null, players: [], ...members};
+  function publish(status, selection, members = {}) {
+    state = {status, ...selection, selfId: null, players: [], ...members};
     update(state);
   }
 
-  async function join(capacity) {
+  async function join({theme, capacity}) {
     const attempt = ++revision;
     stream?.close();
-    publish('connecting', capacity);
+    session = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
+    const selection = {theme, capacity};
+    publish('connecting', selection);
     const available = await availability;
     if (attempt !== revision) return;
     if (!available) {
-      publish('local', capacity);
+      publish('local', selection);
       return;
     }
 
     const url = new URL('./arena-room/events', import.meta.url);
-    url.search = new URLSearchParams({capacity, session});
+    url.search = new URLSearchParams({...selection, session});
     const connection = new EventSource(url);
     stream = connection;
     connection.addEventListener('room', event => {
-      if (attempt === revision) publish('joined', capacity, JSON.parse(event.data));
+      if (attempt === revision) publish('joined', selection, JSON.parse(event.data));
     });
     connection.addEventListener('full', () => {
       connection.close();
-      if (attempt === revision) publish('full', capacity);
+      if (attempt === revision) publish('full', selection);
     });
     connection.onerror = () => {
-      if (attempt === revision && state.status !== 'full') publish('connecting', capacity);
+      if (attempt === revision && state.status !== 'full') publish('connecting', selection);
     };
     for (const type of ['move', 'chat', 'reaction']) {
       connection.addEventListener(type, event => {
+        if (attempt !== revision || state.status !== 'joined') return;
         const data = JSON.parse(event.data);
-        if (attempt === revision && data.id !== state?.selfId) receive(type, data);
+        if (data.id !== state.selfId) receive(type, data);
       });
     }
   }
@@ -48,11 +51,12 @@ export function createVenueRoom({update, receive}) {
   async function action(type, fields = {}) {
     if (state?.status === 'local') return 204;
     if (state?.status !== 'joined') return 503;
+    const attempt = revision;
     const url = new URL('./arena-room/action', import.meta.url);
-    url.search = new URLSearchParams({...fields, capacity: state.capacity, session, action: type});
+    url.search = new URLSearchParams({...fields, theme: state.theme, capacity: state.capacity, session, action: type});
     try {
       const response = await fetch(url, {method: 'POST'});
-      return response.status;
+      return attempt === revision ? response.status : 503;
     } catch {
       return 503;
     }

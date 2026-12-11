@@ -73,7 +73,10 @@ el('faction').onchange=()=>{faction=el('faction').value;savePreference('arena.fa
 let preview,statsStarted=false;
 function appearance(){return {faction,team:el('team').value,jersey}}
 function applyJersey(){preview?.setTeam?.(el('team').value);preview?.setFaction?.(faction);preview?.setColor(jersey);venueControls?.appearanceChanged();savePreference('arena.jersey',jersey);savePreference('arena.team',el('team').value)}
-venueControls=initVenueControls({arena,getAppearance:appearance,receive});
+venueControls=initVenueControls({arena,getAppearance:appearance,receive,clearRoomMessages(){
+  el('messages').replaceChildren();
+  el('effects').replaceChildren();
+}});
 el('jerseyColor').oninput=e=>{jersey=e.target.value;applyJersey()};
 el('team').onchange=e=>{jersey=teams[e.target.value];el('jerseyColor').value=jersey;applyJersey()};
 applyJersey();
