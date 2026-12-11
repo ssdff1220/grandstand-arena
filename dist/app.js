@@ -15,7 +15,7 @@ arena?.seat(35);
 const id=crypto.randomUUID?.()||Math.random().toString(36);
 let shared=false,muted=false,last=0;
 const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('grandstand-audience'):null;
-function receive(kind,data){if(kind==='reaction'){if(data.id!==id && Number(data.seat)!==currentSeat && /^#[0-9a-f]{6}$/i.test(data.jersey)){arena?.setTeam?.(Number(data.seat),Object.hasOwn(teams,data.team)?data.team:null);arena?.setFaction?.(Number(data.seat),data.faction);arena?.setJersey?.(Number(data.seat),data.jersey)}arena?.react(data.type,data.seat,data.id===id);crowd.react(data.type)}else if(kind==='chat'){if(danmuEnabled){const line=document.createElement('span');line.className='danmu';line.style.top=(12+Math.random()*48)+'%';line.textContent=data.message;el('effects').append(line);line.addEventListener('animationend',()=>line.remove());}const li=document.createElement('li');li.textContent=(data.id===id?'你':'观众')+' · '+data.message;el('messages').append(li);if(el('messages').children.length>60)el('messages').firstChild.remove();if(!el('chatPanel').hidden)li.scrollIntoView({block:'nearest'})}}
+function receive(kind,data){if(kind==='reaction'){if(data.id!==id && Number(data.seat)!==currentSeat && /^#[0-9a-f]{6}$/i.test(data.jersey)){arena?.setTeam?.(Number(data.seat),Object.hasOwn(teams,data.team)?data.team:null);arena?.setFaction?.(Number(data.seat),data.faction);arena?.setJersey?.(Number(data.seat),data.jersey)}arena?.react(data.type,data.seat,data.id===id);crowd.react(data.type)}else if(kind==='chat'){if(data.voice==='1')playQuickVoice(data.message);if(danmuEnabled){const line=document.createElement('span');line.className='danmu';line.style.top=(12+Math.random()*48)+'%';line.textContent=data.message;el('effects').append(line);line.addEventListener('animationend',()=>line.remove());}const li=document.createElement('li');li.textContent=(data.id===id?'你':'观众')+' · '+data.message;el('messages').append(li);if(el('messages').children.length>60)el('messages').firstChild.remove();if(!el('chatPanel').hidden)li.scrollIntoView({block:'nearest'})}}
 if(channel)channel.onmessage=e=>{if(!shared)receive(e.data.kind,e.data.data)};
 function send(kind,data){data.id=id;receive(kind,data);if(shared){fetch('/arena-'+(kind==='chat'?'chat':'react')+'?'+new URLSearchParams(data),{method:'POST'}).catch(console.warn)}else channel?.postMessage({kind,data})}
 fetch('/arena-mode').then(r=>r.text()).then(mode=>{if(mode!=='shared')return;const stream=new EventSource('/arena-events');stream.onopen=()=>shared=true;stream.onerror=()=>{shared=false;el('presence').textContent='正在重连'};stream.addEventListener('audience',e=>el('presence').textContent=e.data+' 人在场');for(const kind of ['chat','reaction'])stream.addEventListener(kind,e=>{const data=JSON.parse(e.data);if(data.id!==id)receive(kind,data)})}).catch(()=>{});
@@ -27,7 +27,7 @@ el('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():docu
 window.addEventListener('keydown',e=>{if(e.repeat||['INPUT','SELECT','TEXTAREA','BUTTON'].includes(e.target.tagName))return;const b=e.code==='Space'?buttons[0]:buttons[Number(e.key)-1];if(b){e.preventDefault();react(b.dataset.type)}});
 
 const phrases=[
- '？？？？？？','哈哈哈哈哈','哦哦哦哦哦哦','感觉不如.....','kskbl','zdjd','j哥又在指挥洋人进点了',
+ 'kskbl','zdjd','我能打上海major！','👆🤓👇👆🤓👇👆🤓👇','？？？？？？','哈哈哈哈哈','哦哦哦哦哦哦','感觉不如.....','j哥又在指挥洋人进点了',
  '这不是外挂！','你再弹个广告试试呢？','啊啊啊啊啊','都给我cf校长跪下','还真是还真是','扎啤吧你','我们瓦有世界冠军你们cs有什么？','体育生别偷我外卖',
  '嚼嚼嚼嚼嚼','你嘴唇有点发紫，心脏可能不好','坏坏坏坏坏','帅完了','我是冠军他是什么','有的老将在兜底 有的老将在圈米','来点广告想练定位了','lets go！ lets go！',
  '颗秒！','以下范上！','神中神','黑子说话！',
@@ -42,14 +42,30 @@ const phrases=[
  '白骨精头疼是挂骨科还是脑科',
  '喵喵喵喵喵喵',
  '如何分辨狼和狗，看毛发 捋不平是狼 捋正好是狗',
- '我要打上海major！',
  '遇上我们，你们才是挑战者',
  '我从山中来','妈妈',
+ '错哥 我们虾了','翻了翻了','开了你🐲吗',
  '别急，有钳！','这都能接？','半场开香槟','这把我奶的','把把起大狙，把把没经济','保枪也是战术','一滴血也是满状态','教练正在热身','这烟里有人！','牛逼','漂！漂！漂！','下一张图：飞机场','发送他们的房子','真他妈菜','傻逼'];
+const voiceClips = new Map([
+ ['kskbl', {label:'康神开播啦', file:'kskbl.mp3'}],
+ ['zdjd', {label:'真的假的', file:'zdjd.mp3'}],
+ ['我能打上海major！', {label:'我能打上海 Major！', file:'shanghai-major.mp3'}]
+]);
+const voicePlayer = new Audio();
+function playQuickVoice(message) {
+ const clip = voiceClips.get(message);
+ if (!clip || voicePlayer.muted || voicePlayer.volume === 0) return;
+ voicePlayer.src = './assets/voices/' + clip.file;
+ voicePlayer.play().catch(error => {
+  if (error.name !== 'AbortError') console.warn('弹幕语音播放失败', error);
+ });
+}
 let phraseOffset=0;
 function showPhrases(){el('memes').querySelectorAll('[data-phrase]').forEach(b=>b.remove());
 for(let i=0;i<6;i++){const phrase=phrases[(phraseOffset+i)%phrases.length];
- const button=document.createElement('button');button.dataset.phrase=phrase;button.textContent=phrase;button.onclick=()=>send('chat',{message:phrase});el('memes').append(button)
+ const button=document.createElement('button');button.dataset.phrase=phrase;const clip=voiceClips.get(phrase);
+ button.textContent=clip ? '🔊 '+clip.label : phrase;
+ button.onclick=()=>send('chat',clip ? {message:phrase,voice:'1'} : {message:phrase});el('memes').append(button)
 }
 }
 el('morePhrases').onclick=()=>{phraseOffset=(phraseOffset+6)%phrases.length;showPhrases()};showPhrases();
@@ -57,6 +73,38 @@ for(const [i,b] of [...el('look').children].entries()){const delta=[[.22,0],[0,.
 
 const readPreference=(key,fallback)=>{try{return localStorage.getItem(key)??fallback}catch{return fallback}};
 function savePreference(key,value){try{localStorage.setItem(key,value)}catch{}}
+const volumeSlider = el('voiceVolume');
+volumeSlider.value = readPreference('arena.voiceVolume','60');
+voicePlayer.muted = readPreference('arena.voiceMuted','off') === 'on';
+function syncVoiceControls() {
+ voicePlayer.volume = volumeSlider.valueAsNumber / 100;
+ el('voiceLevel').value = volumeSlider.value + '%';
+ el('voiceMute').textContent = voicePlayer.muted ? '取消语音静音' : '语音静音';
+ el('voiceMute').setAttribute('aria-pressed',String(voicePlayer.muted));
+}
+syncVoiceControls();
+volumeSlider.oninput = () => {
+ syncVoiceControls();
+ savePreference('arena.voiceVolume',volumeSlider.value);
+};
+el('voiceMute').onclick = () => {
+ voicePlayer.muted = !voicePlayer.muted;
+ if (voicePlayer.muted) voicePlayer.pause();
+ syncVoiceControls();
+ savePreference('arena.voiceMuted',voicePlayer.muted ? 'on' : 'off');
+};
+const fadeSlider=el('danmuFade');
+const storedFade=Number(readPreference('arena.danmuTransparency','30'));
+if(Number.isFinite(storedFade)&&storedFade>=0&&storedFade<=100)fadeSlider.value=storedFade;
+function applyDanmuFade(){
+ const percent=fadeSlider.valueAsNumber;
+ el('effects').style.setProperty('--danmu-opacity',String(1-percent/100));
+ el('danmuFadeValue').value=percent+'%';
+ fadeSlider.setAttribute('aria-valuetext',percent+'% 透明');
+}
+applyDanmuFade();
+fadeSlider.addEventListener('input',applyDanmuFade);
+fadeSlider.addEventListener('change',()=>savePreference('arena.danmuTransparency',fadeSlider.value));
 let danmuEnabled=readPreference('arena.danmu','on')==='on';
 function syncDanmu(){el('danmuToggle').textContent='弹幕 · '+(danmuEnabled?'开':'关');el('danmuToggle').setAttribute('aria-pressed',String(danmuEnabled));if(!danmuEnabled)el('effects').querySelectorAll('.danmu').forEach(n=>n.remove())}
 syncDanmu();el('danmuToggle').onclick=()=>{danmuEnabled=!danmuEnabled;syncDanmu();savePreference('arena.danmu',danmuEnabled?'on':'off')};

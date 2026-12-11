@@ -76,7 +76,7 @@
   <button id="castNow">投屏</button>
   <button id="teamToggle">我的角色</button>
   <button id="statsToggle">赛事中心</button>
-  <button id="chatToggle">聊天</button>
+  <button id="chatToggle" aria-controls="chatPanel">发弹幕</button>
   <button id="settings">登录 / 直播源</button>
   <button id="full">全屏</button>
 </header>
@@ -118,9 +118,9 @@
 
 <aside id="statsPanel" hidden><h2>赛事中心<button class="dismiss">关闭</button></h2><div id="stats"></div></aside>
 <aside id="panel" hidden><h2>直播源<button id="close">关闭</button></h2><div id="sources"></div></aside>
-<aside id="chatPanel" hidden><h2>看台聊天<button id="chatClose">关闭</button></h2><ol id="messages" aria-live="polite"></ol><form id="chatForm"><input id="msg" maxlength="120" required placeholder="说点什么…" aria-label="聊天内容"><button>发送</button></form></aside>
+<aside id="chatPanel" hidden><h2>看台聊天<button id="chatClose">关闭</button></h2><ol id="messages" aria-live="polite"></ol><form id="chatForm"><input id="msg" maxlength="120" required placeholder="输入自定义弹幕…" aria-label="自定义弹幕内容"><button>发送</button></form></aside>
 
-<nav id="memes" aria-label="快捷弹幕"><button id="danmuToggle" aria-pressed="true">弹幕 · 开</button><button id="morePhrases">换一组</button></nav>
+<nav id="memes" aria-label="快捷弹幕"><button id="danmuToggle" aria-pressed="true">弹幕 · 开</button><label class="danmu-fade">透明度 <input id="danmuFade" type="range" min="0" max="100" step="5" value="30" aria-label="弹幕透明度"><output id="danmuFadeValue" for="danmuFade">30%</output></label><button id="voiceMute" aria-pressed="false">语音静音</button><label class="danmu-fade">语音音量 <input id="voiceVolume" type="range" min="0" max="100" step="5" value="60"><output id="voiceLevel" for="voiceVolume">60%</output></label><button id="morePhrases">换一组</button></nav>
 <div id="walking"><button id="walkToggle" aria-pressed="false">起身走动</button><span id="walkTools" hidden><button data-step="forward">前进</button><button data-step="back">后退</button><button data-step="left">左转</button><button data-step="right">右转</button></span></div>
 <div id="look" aria-label="转动视角"><button aria-label="向左看">◀</button><button aria-label="向上看">▲</button><button aria-label="向下看">▼</button><button aria-label="向右看">▶</button></div>
 
