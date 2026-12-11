@@ -26,7 +26,26 @@ el('mute').onclick=()=>{muted=!muted;crowd.mute(muted);el('mute').textContent='�
 el('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();
 window.addEventListener('keydown',e=>{if(e.repeat||['INPUT','SELECT','TEXTAREA','BUTTON'].includes(e.target.tagName))return;const b=e.code==='Space'?buttons[0]:buttons[Number(e.key)-1];if(b){e.preventDefault();react(b.dataset.type)}});
 
-const phrases=['别急，有钳！','这都能接？','半场开香槟','这把我奶的','把把起大狙，把把没经济','保枪也是战术','一滴血也是满状态','教练正在热身','这烟里有人！','牛逼','漂！漂！漂！','下一张图：飞机场','发送他们的房子','真他妈菜','傻逼'];
+const phrases=[
+ '？？？？？？','哈哈哈哈哈','哦哦哦哦哦哦','感觉不如.....','kskbl','zdjd','j哥又在指挥洋人进点了',
+ '这不是外挂！','你再弹个广告试试呢？','啊啊啊啊啊','都给我cf校长跪下','还真是还真是','扎啤吧你','我们瓦有世界冠军你们cs有什么？','体育生别偷我外卖',
+ '嚼嚼嚼嚼嚼','你嘴唇有点发紫，心脏可能不好','坏坏坏坏坏','帅完了','我是冠军他是什么','有的老将在兜底 有的老将在圈米','来点广告想练定位了','lets go！ lets go！',
+ '颗秒！','以下范上！','神中神','黑子说话！',
+ '现在倡导世界和平，你这个逼在这看枪战是什么意思','弗雷尔卓德瓦学弟','我都想起来了，我是瓦学弟！',
+ '虽败犹荣','荣荣荣荣荣荣','天胡开局','maybe not today maybe not tomorrow but one day i will be a champion','we are falcons','空悲切','在杭州找一个吃槟郎又矮又丑的男朋友',
+ '你头能别一直晃吗，我网贷验证一直不通过',
+ '都是铜陵人我原本没想酱味大鸡',
+ '直播人呢？为什么摄像头前是条狗',
+ '考六级把money写成monesy怎么办',
+ '擎天柱的孩子出生是上身份证还是车牌',
+ '一直烦 串不串',
+ '白骨精头疼是挂骨科还是脑科',
+ '喵喵喵喵喵喵',
+ '如何分辨狼和狗，看毛发 捋不平是狼 捋正好是狗',
+ '我要打上海major！',
+ '遇上我们，你们才是挑战者',
+ '我从山中来','妈妈',
+ '别急，有钳！','这都能接？','半场开香槟','这把我奶的','把把起大狙，把把没经济','保枪也是战术','一滴血也是满状态','教练正在热身','这烟里有人！','牛逼','漂！漂！漂！','下一张图：飞机场','发送他们的房子','真他妈菜','傻逼'];
 let phraseOffset=0;
 function showPhrases(){el('memes').querySelectorAll('[data-phrase]').forEach(b=>b.remove());
 for(let i=0;i<6;i++){const phrase=phrases[(phraseOffset+i)%phrases.length];
