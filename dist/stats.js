@@ -1,30 +1,16 @@
 // 赛事中心：分类浏览 CS2 / 无畏契约 / 英雄联盟 / 体育 / 电影演出
-//
-// ┌─ 数据格式约定（以后新增赛事照此添加即可）──────────────────────────────┐
-// │ 每个分类是一个 { key, name, icon }，事件列表放在 EVENTS[key] 里。        │
-// │ 每个「事件条目」结构：                                                   │
-// │ {                                                                       │
-// │   title,     // 标题（赛事/活动名）                                      │
-// │   date,      // 数据日期，用于「来源与日期」标注                          │
-// │   source,    // 来源名称（如 HLTV / Liquipedia / TheSportsDB）           │
-// │   sourceUrl, // 来源链接                                                 │
-// │   summary,   // 一句话简介（可选）                                       │
-// │   sections: [ // 内容区块，每块是「表格」或「纯文本」二选一               │
-// │     { heading: '赛程', table: { header: ['日期','对阵'], rows: [...] } }, │
-// │     { heading: '赛果', text: '...' },                                    │
-// │   ],                                                                    │
-// │ }                                                                       │
-// └────────────────────────────────────────────────────────────────────────┘
+// 「近期赛程」实时抓取：电竞来自 Liquipedia API，体育来自 TheSportsDB（失败自动降级为提示）；
+// 「赛果与数据」为带来源与日期的示例/历史数据，接入付费 API 后可替换。
 
 const CATEGORIES = [
-  { key: 'cs2',    name: 'CS2',       icon: '🎯' },
-  { key: 'val',    name: '无畏契约',  icon: '🔫' },
-  { key: 'lol',    name: '英雄联盟',  icon: '⚔️' },
-  { key: 'sports', name: '体育',      icon: '⚽' },
-  { key: 'movies', name: '电影演出',  icon: '🎬' },
+  { key: 'cs2',    name: 'CS2',       icon: '🎯', lp: 'counterstrike' },
+  { key: 'val',    name: '无畏契约',  icon: '🔫', lp: 'valorant' },
+  { key: 'lol',    name: '英雄联盟',  icon: '⚔️', lp: 'leagueoflegends' },
+  { key: 'sports', name: '体育',      icon: '⚽', lp: null },
+  { key: 'movies', name: '电影演出',  icon: '🎬', lp: null },
 ];
 
-const EVENTS = {
+const SAMPLE = {
   cs2: [
     {
       title: 'PGL 新加坡 Major · 四分之一决赛',
@@ -141,15 +127,124 @@ const EVENTS = {
   ],
 };
 
-export function initStats(container) {
+const SPORT_CN = { Baseball:'棒球', Soccer:'足球', Basketball:'篮球', 'American Football':'美式橄榄球', 'Ice Hockey':'冰球', Motorsport:'赛车', Tennis:'网球', Rugby:'橄榄球', Cricket:'板球', 'Australian Football':'澳式橄榄球' };
+const THESPORTSDB_KEY = '123';
+
+// —— 实时赛程抓取 ——
+async function fetchLpSchedule(host, cat, cls) {
+  try {
+    const r = await fetch(`https://liquipedia.net/${host}/api.php?action=parse&page=Liquipedia:Matches&format=json&origin=*`);
+    if (!r.ok) return [];
+    const data = await r.json();
+    const html = data?.parse?.text?.['*'];
+    if (!html) return [];
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const out = [];
+    for (const card of doc.querySelectorAll('.match-ticker-card')) {
+      const ts = Number(card.dataset.matchTimestamp) * 1000;
+      const time = ts ? new Date(ts).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : '—';
+      const teams = [...new Set([...card.querySelectorAll(`a[href^="/${host}/"][title]`)].map(a => a.title.trim()).filter(t => t && !/[\/:#]/.test(t)))];
+      if (teams.length < 2) continue;
+      const tourA = card.querySelector('a[href*="#Results"]');
+      const event = tourA ? tourA.title.replace(/#Results$/, '').split('/').slice(0, 2).join(' ') : '实时赛程';
+      const link = tourA ? new URL(tourA.getAttribute('href'), `https://liquipedia.net`).href : `https://liquipedia.net/${host}/Liquipedia:Matches`;
+      out.push({ cat, cls, time, date: '即将', event, left: teams[0], right: teams[1], link });
+      if (out.length >= 6) break;
+    }
+    return out;
+  } catch (e) { return []; }
+}
+async function fetchSportsSchedule() {
+  const d = new Date().toISOString().slice(0, 10);
+  try {
+    const r = await fetch(`https://www.thesportsdb.com/api/v1/json/${THESPORTSDB_KEY}/eventsday.php?d=${d}`);
+    if (!r.ok) return [];
+    const data = await r.json();
+    if (!data?.events?.length) return [];
+    return data.events.slice(0, 6).map(ev => {
+      const live = /^(1H|2H|HT|FT|OT|ET|P|Q|IN)/.test(ev.strStatus || '');
+      const score = (ev.intHomeScore != null || ev.intAwayScore != null) ? `${ev.intHomeScore ?? 0} : ${ev.intAwayScore ?? 0}` : '';
+      return {
+        cat: SPORT_CN[ev.strSport] || ev.strSport || '体育', cls: 'sports',
+        time: (ev.strTime || '').slice(0, 5) || '—', date: live ? '进行中 / 已结束' : '今天',
+        event: ev.strLeague || '体育赛事', left: ev.strHomeTeam || '主队', right: ev.strAwayTeam || '客队',
+        score, link: `https://www.thesportsdb.com/event/${ev.idEvent}`,
+      };
+    });
+  } catch (e) { return []; }
+}
+
+// —— 渲染 ——
+const E = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+
+function renderSchedule(container, items) {
+  container.replaceChildren();
+  if (!items.length) {
+    container.append(E('p', 'event-empty', '实时赛程加载失败，仅展示下方赛果与数据。'));
+    return;
+  }
+  for (const m of items) {
+    const card = E('div', 'sched-card');
+    const top = E('div', 'sched-top');
+    top.append(E('span', 'sched-cat ' + m.cls, m.cat), E('span', 'sched-time', m.time));
+    const ev = E('div', 'sched-event', m.event);
+    const match = E('div', 'sched-match');
+    match.append(E('b', '', m.left), m.score ? E('span', 'sched-score', m.score) : E('span', '', 'vs'), E('b', '', m.right));
+    const foot = E('div', 'sched-foot');
+    foot.append(E('span', '', m.date));
+    const a = document.createElement('a');
+    a.href = m.link; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    a.textContent = '观赛入口 ↗';
+    foot.append(a);
+    card.append(top, ev, match, foot);
+    container.append(card);
+  }
+}
+
+function renderSample(container, items) {
+  for (const ev of items) {
+    const card = E('article', 'event-card');
+    const head = E('header');
+    const h3 = E('h3', '', ev.title);
+    const meta = E('p', 'event-meta', `数据日期 ${ev.date} · 来源 ${ev.source}`);
+    const link = document.createElement('a');
+    link.href = ev.sourceUrl; link.target = '_blank'; link.rel = 'noopener noreferrer';
+    link.textContent = '观赛入口 / 来源 ↗';
+    head.append(h3, meta, link);
+    card.append(head);
+    if (ev.summary) card.append(E('p', 'event-summary', ev.summary));
+    for (const sec of ev.sections) {
+      card.append(E('h4', '', sec.heading));
+      if (sec.table) {
+        const table = document.createElement('table');
+        const thead = document.createElement('thead');
+        const tr = document.createElement('tr');
+        for (const h of sec.table.header) tr.append(E('th', '', h));
+        thead.append(tr);
+        const tbody = document.createElement('tbody');
+        for (const row of sec.table.rows) {
+          const r = document.createElement('tr');
+          for (const cell of row) r.append(E('td', '', cell));
+          tbody.append(r);
+        }
+        table.append(thead, tbody);
+        card.append(table);
+      } else if (sec.text) {
+        card.append(E('p', 'event-text', sec.text));
+      }
+    }
+    container.append(card);
+  }
+}
+
+export async function initStats(container) {
   container.innerHTML = '';
-  const tabs = document.createElement('nav');
-  tabs.className = 'event-tabs';
-  const content = document.createElement('div');
-  content.className = 'event-content';
+  const tabs = E('nav', 'event-tabs');
+  const content = E('div', 'event-content');
   container.append(tabs, content);
 
   let active = CATEGORIES[0].key;
+  const cache = {};
 
   function renderTabs() {
     tabs.replaceChildren();
@@ -164,79 +259,35 @@ export function initStats(container) {
     }
   }
 
-  function renderContent() {
+  async function renderContent() {
     content.replaceChildren();
-    const items = EVENTS[active] || [];
-    if (!items.length) {
-      const p = document.createElement('p');
-      p.className = 'event-empty';
-      p.textContent = '该分类暂无数据。';
-      content.append(p);
-      return;
+    const cat = CATEGORIES.find(c => c.key === active);
+
+    // 近期赛程（实时；仅电竞/体育有免费数据源）
+    if (cat.lp || cat.key === 'sports') {
+      content.append(E('h4', 'event-sec-title', '近期赛程'));
+      const sched = E('div', 'home-schedule-grid');
+      content.append(sched);
+      sched.append(E('p', 'event-empty', '正在加载实时赛程…'));
+
+      let items = cache[active];
+      if (!items) {
+        items = cat.lp ? await fetchLpSchedule(cat.lp, cat.name, cat.key) : await fetchSportsSchedule();
+        cache[active] = items;
+      }
+      renderSchedule(sched, items);
     }
-    for (const ev of items) {
-      const card = document.createElement('article');
-      card.className = 'event-card';
 
-      const head = document.createElement('header');
-      const h3 = document.createElement('h3');
-      h3.textContent = ev.title;
-      const meta = document.createElement('p');
-      meta.className = 'event-meta';
-      meta.textContent = `数据日期 ${ev.date} · 来源 ${ev.source}`;
-      const link = document.createElement('a');
-      link.href = ev.sourceUrl;
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-      link.textContent = '查看来源 ↗';
-      head.append(h3, meta, link);
-
-      card.append(head);
-
-      if (ev.summary) {
-        const s = document.createElement('p');
-        s.className = 'event-summary';
-        s.textContent = ev.summary;
-        card.append(s);
-      }
-
-      for (const sec of ev.sections) {
-        const h4 = document.createElement('h4');
-        h4.textContent = sec.heading;
-        card.append(h4);
-        if (sec.table) {
-          const table = document.createElement('table');
-          const thead = document.createElement('thead');
-          const tr = document.createElement('tr');
-          for (const h of sec.table.header) {
-            const th = document.createElement('th');
-            th.textContent = h;
-            tr.append(th);
-          }
-          thead.append(tr);
-          const tbody = document.createElement('tbody');
-          for (const row of sec.table.rows) {
-            const r = document.createElement('tr');
-            for (const cell of row) {
-              const td = document.createElement('td');
-              td.textContent = cell;
-              r.append(td);
-            }
-            tbody.append(r);
-          }
-          table.append(thead, tbody);
-          card.append(table);
-        } else if (sec.text) {
-          const p = document.createElement('p');
-          p.className = 'event-text';
-          p.textContent = sec.text;
-          card.append(p);
-        }
-      }
-      content.append(card);
+    // 赛果与数据（示例/历史）
+    const sample = SAMPLE[active] || [];
+    if (sample.length) {
+      content.append(E('h4', 'event-sec-title', '赛果与数据'));
+      const box = E('div', '');
+      content.append(box);
+      renderSample(box, sample);
     }
   }
 
   renderTabs();
-  renderContent();
+  await renderContent();
 }

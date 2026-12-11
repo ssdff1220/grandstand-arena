@@ -211,7 +211,9 @@ async function fetchLiquipedia(game){
    const time=ts?new Date(ts).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false}):'—';
    const teams=[...new Set([...card.querySelectorAll(`a[href^="/${g.host}/"][title]`)].map(a=>a.title.trim()).filter(t=>t&&!/[\/:#]/.test(t)))];
    if(teams.length<2)continue;
-   out.push({cat:g.cat,cls:g.cls,time,date:'今天',event:'实时赛程',left:teams[0],right:teams[1],platform:'直播'});
+   const tourA=card.querySelector('a[href*="#Results"]');
+   const event=tourA?tourA.title.replace(/#Results$/,'').split('/').slice(0,2).join(' '):'实时赛程';
+   out.push({cat:g.cat,cls:g.cls,time,date:'今天',event,left:teams[0],right:teams[1],platform:'直播'});
    if(out.length>=2)break;
   }
   return out;
