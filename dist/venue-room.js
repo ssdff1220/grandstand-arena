@@ -52,11 +52,12 @@ export function createVenueRoom({update, receive}) {
     if (state?.status === 'local') return 204;
     if (state?.status !== 'joined') return 503;
     const attempt = revision;
+    const {theme, capacity, selfId} = state;
     const url = new URL('./arena-room/action', import.meta.url);
-    url.search = new URLSearchParams({...fields, theme: state.theme, capacity: state.capacity, session, action: type});
+    url.search = new URLSearchParams({...fields, theme, capacity, session, selfId, action: type});
     try {
       const response = await fetch(url, {method: 'POST'});
-      return attempt === revision ? response.status : 503;
+      return attempt === revision && selfId === state.selfId ? response.status : 503;
     } catch {
       return 503;
     }

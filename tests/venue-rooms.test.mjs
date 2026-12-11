@@ -16,13 +16,12 @@ async function startServer(t) {
     server.close();
   });
 
-  return async function connect(capacity, theme, expectedStatus = 200) {
-    const session = randomBytes(16).toString('hex');
+  return async function connect(capacity, theme, {status = 200, session = randomBytes(16).toString('hex')} = {}) {
     const query = new URLSearchParams({capacity, session});
     if (theme !== undefined) query.set('theme', theme);
     const controller = new AbortController();
     const stream = await fetch(`${address}events?${query}`, {signal: controller.signal});
-    assert.equal(stream.status, expectedStatus);
+    assert.equal(stream.status, status);
     if (!stream.ok) return;
     const reader = stream.body.pipeThrough(new TextDecoderStream()).getReader();
     let pending = '';
@@ -68,7 +67,23 @@ test('separates rooms of the same capacity by theme and defaults old clients to 
   assert.equal((await legacy.send('reserve', {seatId: 'B04'})).status, 409);
   assert.equal((await esports.send('reserve', {theme: 'football', seatId: 'B05'})).status, 403);
   assert.equal((await legacy.send('reserve', {theme: 'toString', seatId: 'B04'})).status, 400);
-  await connect(6, 'unknown', 400);
+  await connect(6, 'unknown', {status: 400});
+});
+
+test('ignores delayed actions from the member before an automatic reconnect', {timeout: 8000}, async t => {
+  const connect = await startServer(t);
+  const session = randomBytes(16).toString('hex');
+  const first = await connect(6, 'football', {session});
+  const observer = await connect(6, 'football');
+  first.close();
+  assert.equal((await observer.nextEvent()).data.players.length, 1);
+
+  const reconnected = await connect(6, 'football', {session});
+  assert.notEqual(reconnected.first.data.selfId, first.first.data.selfId);
+  const delayed = await reconnected.send('reserve', {selfId: first.first.data.selfId, seatId: 'B04'});
+  assert.equal(delayed.status, 403);
+  assert.equal((await observer.send('reserve', {seatId: 'B04'})).status, 204);
+  assert.equal((await reconnected.send('reserve', {selfId: reconnected.first.data.selfId, seatId: 'B05'})).status, 204);
 });
 
 test('keeps 6- and 16-person rooms separate and caps admissions', {timeout: 8000}, async t => {

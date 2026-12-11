@@ -1,4 +1,5 @@
 import os
+import re
 from base64 import b64encode
 from urllib.parse import parse_qs, urlsplit
 
@@ -233,12 +234,13 @@ def test_two_viewers_see_occupancy_and_can_switch_room_capacity(theme):
         first = browser.new_page(viewport={"width": 1000, "height": 750})
         second = browser.new_page(viewport={"width": 1000, "height": 750})
         open_venue(first)
-        first.get_by_label("场馆主题").select_option(theme)
+        if theme != "esports":
+            first.get_by_label("场馆主题").select_option(theme)
         expect(first.locator("#presence")).to_have_text("1 / 6 人")
-        first.wait_for_timeout(500)
         expect(first.locator("#stage")).to_have_attribute("data-visible-players", "0")
         second.goto(URL, wait_until="domcontentloaded")
-        second.get_by_label("场馆主题").select_option(theme)
+        if theme != "esports":
+            second.get_by_label("场馆主题").select_option(theme)
         expect(second.locator("#presence")).to_have_text("2 / 6 人", timeout=8000)
         capacity = second.get_by_label("房间人数上限")
         expect(capacity).to_be_visible()
@@ -252,12 +254,14 @@ def test_two_viewers_see_occupancy_and_can_switch_room_capacity(theme):
         expect(seat).to_have_attribute("data-state", "reserved")
         seat.click()
         expect(second.get_by_role("dialog")).to_be_visible()
-        expect(second.locator("#seatMapDetails")).to_contain_text("观众 1")
+        details = second.locator("#seatMapDetails")
+        expect(details).to_contain_text(re.compile(r"D04 · 观众 [1-6] · "))
+        occupant = details.inner_text().split(" · ")[1]
         expect(first.locator("#seatStatus")).to_have_text("D04 · 已入座", timeout=18000)
         expect(seat).to_have_attribute("data-state", "occupied")
         expect(second.locator("#stage")).to_have_attribute("data-visible-players", "1")
         seat.click()
-        expect(second.locator("#seatMapDetails")).to_contain_text("已入座")
+        expect(details).to_have_text(f"D04 · {occupant} · 已入座")
 
         second.get_by_role("button", name="关闭座位图").click()
         capacity.select_option("16")
@@ -345,6 +349,7 @@ def test_switching_theme_during_seat_selection():
             return parse_qs(urlsplit(request.url).query)["session"][0]
 
         assert len({session(delayed[0].request), session(football_join.value), session(esports_join.value)}) == 3
+        assert parse_qs(urlsplit(delayed[0].request.url).query).get("selfId")
         with page.expect_response(action_pattern) as stale_reservation:
             delayed[0].continue_()
         assert stale_reservation.value.status == 403
@@ -389,7 +394,7 @@ def test_switching_theme_isolates_sports_rooms_and_cycles_both_sizes():
         expect(basketball.locator("#presence")).to_have_text("2 / 6 人")
         expect(basketball.locator("#messages li")).to_have_count(0)
         send_chat(football, "同房可见")
-        expect(basketball.locator("#messages li")).to_have_text(["观众 1 · 同房可见"])
+        expect(basketball.locator("#messages li")).to_have_text([re.compile(r"观众 [1-6] · 同房可见")])
         basketball.get_by_role("button", name="座位图").click()
         expect(basketball.locator('button[data-seat="D04"]')).to_have_attribute("data-state", "occupied")
         basketball.close()
@@ -407,4 +412,78 @@ def test_switching_theme_isolates_sports_rooms_and_cycles_both_sizes():
                 football.get_by_role("button", name="座位图").click()
                 expect(football.locator("#seatMap button[data-seat]")).to_have_count(capacity)
                 football.get_by_role("button", name="关闭座位图").click()
+        browser.close()
+
+
+def test_switching_theme_clears_in_progress_reaction_effects():
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(headless=True, args=WEBGL_ARGS)
+        page = browser.new_page(viewport={"width": 1120, "height": 780}, reduced_motion="reduce")
+        page.route("**/assets/quaternius/**", lambda route: route.fulfill(status=404))
+        open_venue(page)
+        page.get_by_role("button", name="视野跟随", exact=True).click()
+        theme = page.get_by_label("场馆主题")
+        stage = page.locator("#stage")
+        capture = lambda: stage.screenshot(animations="disabled")
+        theme.select_option("football")
+        expect(page.locator("#presence")).to_have_text("1 / 6 人")
+        clean_football = capture()
+        theme.select_option("esports")
+        expect(page.locator("#presence")).to_have_text("1 / 6 人")
+        clean_esports = capture()
+        page.get_by_role("button", name="抽烟", exact=True).click()
+        assert capture() != clean_esports
+        theme.select_option("football")
+        expect(stage).to_have_attribute("data-venue-theme", "football")
+        expect(page.locator("#presence")).to_have_text("1 / 6 人")
+        assert capture() == clean_football
+        browser.close()
+
+
+def test_chat_draft_survives_room_connection():
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(headless=True, args=WEBGL_ARGS)
+        page = browser.new_page(viewport={"width": 1120, "height": 780})
+        open_venue(page)
+        delayed = []
+        page.route("**/arena-room/events?*", lambda route: delayed.append(route), times=1)
+        with page.expect_request("**/arena-room/events?*"):
+            page.get_by_label("场馆主题").select_option("football")
+        expect(page.locator("#presence")).to_have_text("正在连接房间")
+        send_chat(page, "开场见")
+        expect(page.get_by_label("聊天内容")).to_have_value("开场见")
+        delayed[0].continue_()
+        expect(page.locator("#presence")).to_have_text("1 / 6 人")
+        page.get_by_role("button", name="发送", exact=True).click()
+        expect(page.locator("#messages li")).to_have_text(["你 · 开场见"])
+        expect(page.get_by_label("聊天内容")).to_have_value("")
+        browser.close()
+
+
+def test_static_sports_chat_does_not_reach_legacy_esports_tabs():
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(headless=True, args=WEBGL_ARGS)
+        context = browser.new_context(viewport={"width": 1120, "height": 780})
+        context.route("**/arena-mode", lambda route: route.fulfill(status=404))
+        page = context.new_page()
+        legacy = context.new_page()
+        for tab in (page, legacy):
+            tab.goto(URL, wait_until="domcontentloaded")
+            expect(tab.locator("#presence")).to_have_text("本地预览")
+        legacy.evaluate("""() => {
+            window.legacyMessages = [];
+            window.legacyChannel = new BroadcastChannel('grandstand-audience');
+            legacyChannel.onmessage = ({data}) => {
+                if (data.capacity === 6) legacyMessages.push(data.data.message);
+            };
+        }""")
+        theme = page.get_by_label("场馆主题")
+        theme.select_option("football")
+        expect(page.locator("#presence")).to_have_text("本地预览")
+        send_chat(page, "足球开场")
+        theme.select_option("esports")
+        expect(page.locator("#presence")).to_have_text("本地预览")
+        send_chat(page, "电竞开场")
+        legacy.wait_for_function("legacyMessages.includes('电竞开场')")
+        assert legacy.evaluate("legacyMessages") == ["电竞开场"]
         browser.close()

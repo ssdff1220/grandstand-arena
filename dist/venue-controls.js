@@ -13,7 +13,7 @@ function seatIsWithinReach({x, z}, seat, seats) {
   return Boolean(route?.every(point => distanceFromApproach(point) <= seatReach));
 }
 
-export function initVenueControls({arena, getAppearance, receive, clearRoomMessages}) {
+export function initVenueControls({arena, getAppearance, receive, clearRoomActivity}) {
   const el = id => document.getElementById(id);
   const dialog = el('seatMap');
   const roomSelect = el('roomCapacity');
@@ -21,7 +21,7 @@ export function initVenueControls({arena, getAppearance, receive, clearRoomMessa
   const status = el('seatStatus');
   const walkToggle = el('walkToggle');
   const walkTools = el('walkTools');
-  const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('grandstand-audience') : null;
+  let channel;
   let room;
   let announcedId;
   let joinedId;
@@ -101,6 +101,17 @@ export function initVenueControls({arena, getAppearance, receive, clearRoomMessa
     el('seatMapDetails').textContent = details;
   }
 
+  function openLocalChannel() {
+    if (typeof BroadcastChannel !== 'function') return;
+    const name = room.theme === DEFAULT_THEME ? 'grandstand-audience' : `grandstand-audience:${room.theme}`;
+    const connection = new BroadcastChannel(name);
+    channel = connection;
+    connection.onmessage = ({data}) => {
+      if (channel === connection && (data.theme ?? DEFAULT_THEME) === room.theme &&
+          (data.capacity ?? ROOM_CAPACITIES[0]) === room.capacity) receive(data.kind, data.data, false);
+    };
+  }
+
   function update(next) {
     const changedRoom = room && (room.theme !== next.theme || room.capacity !== next.capacity);
     const changedIdentity = next.status === 'joined' && joinedId && joinedId !== next.selfId;
@@ -113,13 +124,14 @@ export function initVenueControls({arena, getAppearance, receive, clearRoomMessa
     }
     if (changedRoom) {
       joinedId = undefined;
-      clearRoomMessages();
+      clearRoomActivity();
     } else if (changedIdentity) arena?.reset();
     if (!room || changedRoom) {
       renderSeatMap(next.capacity);
       arena?.setVenue(next.theme, next.capacity);
     }
     room = next;
+    if (room.status === 'local') openLocalChannel();
     if (room.status === 'joined' && room.selfId) joinedId = room.selfId;
     arena?.syncPlayers(room.players, room.selfId, room.capacity);
     if (room.status === 'joined' && room.selfId !== announcedId) {
@@ -289,16 +301,13 @@ export function initVenueControls({arena, getAppearance, receive, clearRoomMessa
   });
   el('closeSeatMap').addEventListener('click', () => dialog.close());
   function joinSelectedRoom() {
+    channel?.close();
+    channel = undefined;
     void client.join({theme: themeSelect.value, capacity: Number(roomSelect.value)});
   }
   roomSelect.addEventListener('change', joinSelectedRoom);
   themeSelect.addEventListener('change', joinSelectedRoom);
   el('retryRoom').addEventListener('click', joinSelectedRoom);
-  if (channel) channel.onmessage = ({data}) => {
-    if (room?.status === 'local' && (data.theme ?? DEFAULT_THEME) === room.theme &&
-        (data.capacity ?? ROOM_CAPACITIES[0]) === room.capacity) receive(data.kind, data.data, false);
-  };
-
   joinSelectedRoom();
   syncControls();
   setInterval(syncControls, 100);
@@ -307,10 +316,11 @@ export function initVenueControls({arena, getAppearance, receive, clearRoomMessa
       if (room.status === 'joined') void client.action('appear', getAppearance());
     },
     send(kind, data) {
-      if (room.status !== 'joined' && room.status !== 'local') return;
+      if (room.status !== 'joined' && room.status !== 'local') return false;
       receive(kind, {...data, id: room.selfId}, true);
       if (room.status === 'local') channel?.postMessage({kind, data, theme: room.theme, capacity: room.capacity});
       else void client.action(kind, data);
+      return true;
     },
   };
 }

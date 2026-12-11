@@ -160,7 +160,10 @@ export function createVenueRoomHandler() {
       return true;
     } else if (url.pathname === '/arena-room/action' && request.method === 'POST') {
       const member = room.members.get(session);
-      status = member ? applyAction(room, member, searchParams) : 403;
+      const selfId = searchParams.get('selfId');
+      status = member && (selfId === null || member.player.id === selfId)
+        ? applyAction(room, member, searchParams)
+        : 403;
     }
 
     response.writeHead(status).end();

@@ -14,7 +14,12 @@ function receive(kind,data,self){if(kind==='reaction'){arena?.react(data.type,da
 const send=(kind,data)=>venueControls?.send(kind,data);
 function react(type){if(Date.now()-last<350)return;last=Date.now();send('reaction',{type})}
 const buttons=[...document.querySelectorAll('[data-type]')];for(const b of buttons)b.onclick=()=>react(b.dataset.type);
-el('chatForm').onsubmit=e=>{e.preventDefault();const message=el('msg').value.trim();if(message)send('chat',{message});el('msg').value=''};
+el('chatForm').onsubmit = event => {
+  event.preventDefault();
+  const input = el('msg');
+  const message = input.value.trim();
+  if (message && send('chat', {message})) input.value = '';
+};
 el('mute').onclick=()=>{muted=!muted;crowd.mute(muted);el('mute').textContent='观众音效 · '+(muted?'关':'开')};
 el('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();
 window.addEventListener('keydown',e=>{if(e.repeat||['INPUT','SELECT','TEXTAREA','BUTTON'].includes(e.target.tagName))return;const b=e.code==='Space'?buttons[0]:buttons[Number(e.key)-1];if(b){e.preventDefault();react(b.dataset.type)}});
@@ -73,9 +78,10 @@ el('faction').onchange=()=>{faction=el('faction').value;savePreference('arena.fa
 let preview,statsStarted=false;
 function appearance(){return {faction,team:el('team').value,jersey}}
 function applyJersey(){preview?.setTeam?.(el('team').value);preview?.setFaction?.(faction);preview?.setColor(jersey);venueControls?.appearanceChanged();savePreference('arena.jersey',jersey);savePreference('arena.team',el('team').value)}
-venueControls=initVenueControls({arena,getAppearance:appearance,receive,clearRoomMessages(){
+venueControls=initVenueControls({arena,getAppearance:appearance,receive,clearRoomActivity(){
   el('messages').replaceChildren();
   el('effects').replaceChildren();
+  crowd.clear();
 }});
 el('jerseyColor').oninput=e=>{jersey=e.target.value;applyJersey()};
 el('team').onchange=e=>{jersey=teams[e.target.value];el('jerseyColor').value=jersey;applyJersey()};

@@ -160,6 +160,8 @@ export function initScene(stage,screenElement){
  const roomPlayers = createVenuePlayers(world, stage, roomGroups);
  const canvas = gl.domElement;
  const pressed = new Set();
+ const particles = [], smokeProps = new Map();
+ const ball = new T.SphereGeometry(1, 10, 8);
  const standingHeight = z => 1.8 + walkwayHeight(z,activeSeats);
  const angleBetween = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -228,6 +230,9 @@ export function initScene(stage,screenElement){
    drag = null;
    mousePosition = null;
    pressed.clear();
+   for (const {obj} of particles) removeParticle(obj);
+   particles.length = 0;
+   for (const prop of smokeProps.keys()) removeSmokeProp(prop);
    cam.position.set(activeRoom.entrance.x, standingHeight(activeRoom.entrance.z), activeRoom.entrance.z);
    yaw = 0;
    pitch = Math.atan2(activeRoom.screenHeight/2+1 - cam.position.y, cam.position.z-activeRoom.screenZ);
@@ -293,20 +298,75 @@ export function initScene(stage,screenElement){
    const {x, z} = cam.position;
    return {entered, seatedSeat: seatedSeat?.label, destination: route?.seat.label, transitioning: Boolean(transition), x, z, yaw};
  }
- const particles=[],ball=new T.SphereGeometry(1,10,8);
- function effect(type,id,self){const anchor=self?cam:roomPlayers.model(id);if(!anchor?.visible)return;
- const smoke=type==='smoke';
- if(smoke){
-  const stick=new T.Group();
-  const paper=new T.Mesh(new T.CylinderGeometry(.007,.007,.11,10),new T.MeshStandardMaterial({color:0xf3dfbd}));
-  const ember=new T.Mesh(new T.SphereGeometry(.008,8,6),new T.MeshBasicMaterial({color:0xff7438}));
-  paper.rotation.x=Math.PI/2;ember.position.z=.055;stick.add(paper,ember);anchor.add(stick);
-  stick.position.set(self?.11:.035,self?-.12:1.36,self?-.33:.15);stick.rotation.set(.2,self?Math.PI-.6:.4,.1);
-  setTimeout(()=>{stick.removeFromParent();for(const part of stick.children){part.geometry.dispose();part.material.dispose()}},1250);
+ function removeParticle(obj) {
+   obj.removeFromParent();
+   obj.material.dispose();
  }
- for(let i=0;i<(smoke?9:1);i++){const mat=new T.MeshBasicMaterial({color:smoke?0xdde5ec:0x87401d,transparent:true,opacity:smoke?.24:1,depthWrite:false});
- const obj=new T.Mesh(ball,mat);obj.position.set(self?.06:0,self?-.13:1.32,self?-.54:.15);anchor.add(obj);if(!self)world.attach(obj);obj.visible=false;particles.push({obj,start:performance.now()+i*95,smoke,self,i});}}
- function animateEffects(now,dt){for(let j=particles.length-1;j>=0;j--){const p=particles[j],t=(now-p.start)/1000;if(t<0)continue;if(t>1.55){p.obj.removeFromParent();p.obj.material.dispose();particles.splice(j,1);continue}p.obj.visible=true;if(p.smoke){p.obj.position.y+=dt*.23;p.obj.position.x+=dt*Math.sin(t*4+p.i)*.07;p.obj.position.z-=dt*.16;p.obj.scale.setScalar(.024+t*.085);p.obj.material.opacity=.24*(1-t/1.55)}else{p.obj.scale.set(.028,.019,.035);p.obj.position.z-=dt*.8;p.obj.position.y+=dt*(.26-2.4*t)}}}
+
+ function removeSmokeProp(prop) {
+   clearTimeout(smokeProps.get(prop));
+   smokeProps.delete(prop);
+   prop.removeFromParent();
+   for (const part of prop.children) {
+     part.geometry.dispose();
+     part.material.dispose();
+   }
+ }
+
+ function effect(type, id, self) {
+   const anchor = self ? cam : roomPlayers.model(id);
+   if (!anchor?.visible) return;
+   const smoke = type === 'smoke';
+   if (smoke) {
+     const stick = new T.Group();
+     const paper = new T.Mesh(new T.CylinderGeometry(.007, .007, .11, 10), new T.MeshStandardMaterial({color: 0xf3dfbd}));
+     const ember = new T.Mesh(new T.SphereGeometry(.008, 8, 6), new T.MeshBasicMaterial({color: 0xff7438}));
+     paper.rotation.x = Math.PI / 2;
+     ember.position.z = .055;
+     stick.add(paper, ember);
+     anchor.add(stick);
+     stick.position.set(self ? .11 : .035, self ? -.12 : 1.36, self ? -.33 : .15);
+     stick.rotation.set(.2, self ? Math.PI - .6 : .4, .1);
+     smokeProps.set(stick, setTimeout(() => removeSmokeProp(stick), 1250));
+   }
+   for (let i = 0; i < (smoke ? 9 : 1); i++) {
+     const mat = new T.MeshBasicMaterial({
+       color: smoke ? 0xdde5ec : 0x87401d, transparent: true, opacity: smoke ? .24 : 1, depthWrite: false,
+     });
+     const obj = new T.Mesh(ball, mat);
+     obj.position.set(self ? .06 : 0, self ? -.13 : 1.32, self ? -.54 : .15);
+     anchor.add(obj);
+     if (!self) world.attach(obj);
+     obj.visible = false;
+     particles.push({obj, start: performance.now() + i * 95, smoke, i});
+   }
+ }
+
+ function animateEffects(now, dt) {
+   for (let index = particles.length - 1; index >= 0; index--) {
+     const {obj, start, smoke, i} = particles[index];
+     const elapsed = (now - start) / 1000;
+     if (elapsed < 0) continue;
+     if (elapsed > 1.55) {
+       removeParticle(obj);
+       particles.splice(index, 1);
+       continue;
+     }
+     obj.visible = true;
+     if (smoke) {
+       obj.position.y += dt * .23;
+       obj.position.x += dt * Math.sin(elapsed * 4 + i) * .07;
+       obj.position.z -= dt * .16;
+       obj.scale.setScalar(.024 + elapsed * .085);
+       obj.material.opacity = .24 * (1 - elapsed / 1.55);
+     } else {
+       obj.scale.set(.028, .019, .035);
+       obj.position.z -= dt * .8;
+       obj.position.y += dt * (.26 - 2.4 * elapsed);
+     }
+   }
+ }
+
  function followRoute(dt) {
    const point = route.points[0];
    if (!point) {

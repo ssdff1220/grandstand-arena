@@ -1,18 +1,20 @@
 /* Small, locally synthesized audience. No microphone or sound downloads. */
 export function initCrowd(overlay) {
   const labels = { cheer: '牛逼！', oooh: '哦——！', clap: '👏', nooo: '不——！', flare: '✦' };
-  let context, master, noise, muted = false, last = -Infinity;
+  let context, master, noise, shout, muted = false, last = -Infinity;
   function audio() {
     const Audio = window.AudioContext || window.webkitAudioContext;
     if (!Audio) return;
     if (!context) {
       context = new Audio();
-      master = context.createGain();
-      master.gain.value = muted ? 0 : .48;
-      master.connect(context.destination);
       noise = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
       const data = noise.getChannelData(0);
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    }
+    if (!master) {
+      master = context.createGain();
+      master.gain.value = muted ? 0 : .48;
+      master.connect(context.destination);
     }
     context.resume().catch(() => {});
   }
@@ -63,10 +65,31 @@ export function initCrowd(overlay) {
     if (!context) return;
     const now = context.currentTime + .02;
     if(type==='cheer' && window.speechSynthesis && window.SpeechSynthesisUtterance){
-      const shout=new SpeechSynthesisUtterance('牛逼！');shout.lang='zh-CN';shout.rate=1.12;shout.volume=.8;
-      speechSynthesis.cancel();speechSynthesis.speak(shout);
+      const utterance = new SpeechSynthesisUtterance('牛逼！');
+      utterance.lang = 'zh-CN';
+      utterance.rate = 1.12;
+      utterance.volume = .8;
+      utterance.onend = utterance.onerror = () => { if (shout === utterance) shout = null; };
+      speechSynthesis.cancel();
+      shout = utterance;
+      speechSynthesis.speak(utterance);
     }else if(type!=='clap') voice(type,now,.95);
     if (type === 'clap') for(let i=0;i<4;i++) clap(now+i*.23);
   }
-  return {react,mute(value){muted=Boolean(value); if(master) master.gain.setTargetAtTime(muted?0:.48,context.currentTime,.02);}};
+  return {
+    react,
+    mute(value) {
+      muted = Boolean(value);
+      if (master) master.gain.setTargetAtTime(muted ? 0 : .48, context.currentTime, .02);
+    },
+    clear() {
+      master?.disconnect();
+      master = null;
+      if (shout) {
+        shout = null;
+        speechSynthesis.cancel();
+      }
+      last = -Infinity;
+    },
+  };
 }
