@@ -52,16 +52,18 @@ def count_floor_pixels(page, theme):
         ctx.drawImage(image, 0, 0);
         const {data} = ctx.getImageData(canvas.width * .12, canvas.height * .46,
             canvas.width * .76, canvas.height * .54);
+        const matchesFloor = theme === 'football'
+            ? (r, g, b) => g >= 54 && g > r * 1.3 && g > b * 1.15
+            : (r, g, b) => r >= 128 && g > r * .68 && g < r * .95 && b < g * .78;
         let count = 0;
         for (let i = 0; i < data.length; i += 4) {
-            const [r, g, b] = data.subarray(i, i + 3);
-            if (theme === 'football' && g >= 54 && g > r * 1.3 && g > b * 1.15) count++;
+            if (matchesFloor(data[i], data[i + 1], data[i + 2])) count++;
         }
         return count;
     }""", {"png": png, "theme": theme})
 
 
-@pytest.mark.parametrize("theme", ["football"])
+@pytest.mark.parametrize("theme", ["football", "basketball"])
 @pytest.mark.parametrize("capacity,side_x,front_z,rear_z,row_z,seat_x,label,next_seat", [
     (6, 2.5, -3, 8.8, 1.82, 1.5, "C05", "B04"),
     (16, -4.25, -1.6, 14.8, 5.58, -3.05, "D03", "B05"),
@@ -136,11 +138,13 @@ def test_manual_walk_via_side_aisle_then_sit_without_opening_map(capacity, side_
         browser.close()
 
 
-def test_clicking_each_row_in_the_large_room_follows_the_aisle_then_sits():
+@pytest.mark.parametrize("theme", ["esports", "football", "basketball"])
+def test_clicking_each_row_in_both_rooms_follows_the_aisle_then_sits(theme):
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(headless=True, args=WEBGL_ARGS)
         page = browser.new_page(viewport={"width": 1365, "height": 900})
         open_venue(page)
+        page.get_by_label("场馆主题").select_option(theme, timeout=3000)
         page.get_by_label("房间人数上限").select_option("16")
         expect(page.locator("#presence")).to_have_text("1 / 16 人")
         expect(page.locator("#stage")).to_have_attribute("data-room-width", "19.6")
@@ -222,7 +226,7 @@ def test_view_follow_can_be_disabled_and_seat_map_fits_a_phone():
         browser.close()
 
 
-@pytest.mark.parametrize("theme", ["esports", "football"])
+@pytest.mark.parametrize("theme", ["esports", "football", "basketball"])
 def test_two_viewers_see_occupancy_and_can_switch_room_capacity(theme):
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(headless=True, args=WEBGL_ARGS)
@@ -347,4 +351,60 @@ def test_switching_theme_during_seat_selection():
         expect(page.locator("#seatStatus")).to_have_text("在入口")
         page.get_by_role("button", name="座位图").click()
         expect(page.locator('button[data-seat="B04"]')).to_have_attribute("data-state", "available")
+        browser.close()
+
+
+def send_chat(page, message):
+    if page.locator("#chatPanel").is_hidden():
+        page.get_by_role("button", name="聊天", exact=True).click()
+    page.get_by_label("聊天内容").fill(message)
+    page.get_by_role("button", name="发送", exact=True).click()
+
+
+def test_switching_theme_isolates_sports_rooms_and_cycles_both_sizes():
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(headless=True, args=WEBGL_ARGS)
+        football = browser.new_page(viewport={"width": 1120, "height": 780})
+        basketball = browser.new_page(viewport={"width": 1120, "height": 780})
+        open_venue(football)
+        football.get_by_label("场馆主题").select_option("football")
+        expect(football.locator("#presence")).to_have_text("1 / 6 人")
+        open_venue(basketball)
+        basketball.get_by_label("场馆主题").select_option("basketball", timeout=3000)
+        expect(basketball.locator("#presence")).to_have_text("1 / 6 人")
+        expect(football.locator("#presence")).to_have_text("1 / 6 人")
+
+        for page in (football, basketball):
+            choose_seat(page, "D04")
+        for page in (football, basketball):
+            expect(page.locator("#seatStatus")).to_have_text("D04 · 已入座", timeout=18000)
+            expect(page.locator("#stage")).to_have_attribute("data-visible-players", "0")
+
+        send_chat(football, "足球看台")
+        send_chat(basketball, "篮球看台")
+        expect(football.locator("#messages li")).to_have_text(["你 · 足球看台"])
+        expect(basketball.locator("#messages li")).to_have_text(["你 · 篮球看台"])
+
+        basketball.get_by_label("场馆主题").select_option("football")
+        expect(basketball.locator("#presence")).to_have_text("2 / 6 人")
+        expect(basketball.locator("#messages li")).to_have_count(0)
+        send_chat(football, "同房可见")
+        expect(basketball.locator("#messages li")).to_have_text(["观众 1 · 同房可见"])
+        basketball.get_by_role("button", name="座位图").click()
+        expect(basketball.locator('button[data-seat="D04"]')).to_have_attribute("data-state", "occupied")
+        basketball.close()
+        expect(football.locator("#presence")).to_have_text("1 / 6 人")
+        football.locator("#chatClose").click()
+
+        for capacity, width in ((6, "11.2"), (16, "19.6")):
+            football.get_by_label("房间人数上限").select_option(str(capacity))
+            for theme in ("esports", "football", "basketball", "esports"):
+                football.get_by_label("场馆主题").select_option(theme)
+                expect(football.locator("#stage")).to_have_attribute("data-venue-theme", theme)
+                expect(football.locator("#stage")).to_have_attribute("data-room-width", width)
+                expect(football.locator("#presence")).to_have_text(f"1 / {capacity} 人")
+                expect(football.locator("#seatStatus")).to_have_text("在入口")
+                football.get_by_role("button", name="座位图").click()
+                expect(football.locator("#seatMap button[data-seat]")).to_have_count(capacity)
+                football.get_by_role("button", name="关闭座位图").click()
         browser.close()

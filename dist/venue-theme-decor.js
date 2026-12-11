@@ -18,6 +18,14 @@ export const VENUE_FINISHES = {
     leftScreenLight: 0xd5f4ff, rightScreenLight: 0xd5f4ff,
     leftAisle: 0xa1d4bd, rightAisle: 0xa1d4bd, rowMarker: 0xe3f6eb,
   },
+  basketball: {
+    backdrop: 0x211b21, fog: 0x262027, fogDensity: .014,
+    sky: 0xffeddd, ground: 0x52423d, keyLight: 0xffe4bc,
+    floor: 0x433833, tiers: 0x3a3434, wall: 0x302931, pier: 0x463941, accentPier: 0x55443d,
+    leftWallLight: 0xffe4b7, rightWallLight: 0xffe4b7,
+    leftScreenLight: 0xffd9ab, rightScreenLight: 0xffd9ab,
+    leftAisle: 0xebbd85, rightAisle: 0xebbd85, rowMarker: 0xffe1b3,
+  },
 };
 
 const cube = new THREE.BoxGeometry();
@@ -50,7 +58,7 @@ function floorArc(group, material, x, z, radius, thickness, start = 0, sweep = 2
   group.add(arc);
 }
 
-function buildFootball(group, room, {front, back, depth, mid}) {
+function buildFootball(group, room, {front, depth, mid}) {
   const turf = [matte(0x2e6c46), matte(0x34794d)];
   const paint = matte(0xf3f5e9);
   const width = room.width - 2.2;
@@ -83,7 +91,7 @@ function buildFootball(group, room, {front, back, depth, mid}) {
 
   const boards = [matte(0x1f4140), matte(0x2d5551)];
   const cap = lit(0x9bd7c6);
-  const boardDepth = (back - front) / 4;
+  const boardDepth = depth / 4;
   for (const side of [-1, 1]) {
     const x = side * (room.width / 2 - .76);
     for (let panel = 0; panel < 4; panel++) {
@@ -94,9 +102,79 @@ function buildFootball(group, room, {front, back, depth, mid}) {
   }
 }
 
+function buildBackboard(group, room) {
+  const assembly = new THREE.Group();
+  const boardHeight = 2.65;
+  // The side-wall mount leaves the rim behind the room's walkable boundary.
+  assembly.position.set(room.width / 2 - .43, boardHeight, room.screenZ + 1.2);
+  assembly.rotation.y = -Math.PI * .37;
+  group.add(assembly);
+
+  const trim = matte(0x433c40);
+  const face = matte(0xe9dfce);
+  const rimMaterial = matte(0xd94e2b);
+  box(assembly, trim, 0, 0, -.035, 1.24, .77, .085);
+  box(assembly, face, 0, 0, .018, 1.17, .70, .05);
+  for (const side of [-1, 1]) {
+    box(assembly, rimMaterial, 0, -.07 + side * .12, .047, .41, .025, .012);
+    box(assembly, rimMaterial, side * .192, -.07, .047, .025, .24, .012);
+  }
+  const y = -.22, z = .24;
+  box(assembly, rimMaterial, 0, y, .11, .15, .055, .16);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(.185, .017, 8, 28), rimMaterial);
+  rim.rotation.x = -Math.PI / 2;
+  rim.position.set(0, y, z);
+  assembly.add(rim);
+
+  const strands = [];
+  const divisions = 12;
+  for (let i = 0; i < divisions; i++) {
+    const angle = i * 2 * Math.PI / divisions;
+    for (const offset of [-.22, .22]) {
+      strands.push(.176 * Math.cos(angle), 0, .176 * Math.sin(angle),
+        .095 * Math.cos(angle + offset), -.25, .095 * Math.sin(angle + offset));
+    }
+  }
+  const net = new THREE.BufferGeometry();
+  net.setAttribute('position', new THREE.Float32BufferAttribute(strands, 3));
+  const netMesh = new THREE.LineSegments(net, new THREE.LineBasicMaterial({color: 0xeee3d1}));
+  netMesh.position.set(0, y - .01, z);
+  assembly.add(netMesh);
+}
+
+function buildBasketball(group, room, {front, depth, mid}) {
+  const wood = [0xc8955b, 0xc0915e, 0xd0a26a, 0xc69764, 0xc38f56].map(matte);
+  const paint = matte(0x623d35);
+  const width = room.width - 2.2;
+  const planks = 18;
+  const plankDepth = depth / planks;
+  box(group, matte(0x865e43), 0, -.013, mid, width, .026, depth);
+  for (let row = 0; row < planks; row++) {
+    const z = front + (row + .5) * plankDepth;
+    const joint = (row % 5 - 2) * width * .13;
+    const leftWidth = width / 2 + joint, rightWidth = width / 2 - joint;
+    box(group, wood[row % wood.length], (joint - width / 2) / 2, .001, z, leftWidth - .013, .008, plankDepth - .012);
+    box(group, wood[(row + 2) % wood.length], (joint + width / 2) / 2, .001, z, rightWidth - .013, .008, plankDepth - .012);
+  }
+  floorBorder(group, paint, 0, mid, width - .44, depth - .44, .075);
+  const baseline = front + .22;
+  const arcStart = baseline + depth * .13;
+  const radius = Math.min(width * .405, depth * .64);
+  floorArc(group, paint, 0, arcStart, radius, .085, Math.PI, Math.PI);
+  const keyWidth = width * .24, keyDepth = depth * .40;
+  for (const side of [-1, 1]) {
+    floorLine(group, paint, side * (radius - .0425), (baseline + arcStart) / 2, .085, arcStart - baseline);
+    floorLine(group, paint, side * keyWidth / 2, baseline + keyDepth / 2, .07, keyDepth);
+  }
+  floorLine(group, paint, 0, baseline + keyDepth, keyWidth, .07);
+  floorArc(group, paint, 0, baseline + keyDepth, keyWidth / 2, .07, Math.PI, Math.PI);
+  buildBackboard(group, room);
+}
+
 export function buildThemeDecor(theme, room, group) {
   const front = room.screenZ + .26;
   const back = rowFloorStart(room.seats[0].row, room.seats) - .33;
-  const court = {front, back, depth: back - front, mid: (front + back) / 2};
+  const court = {front, depth: back - front, mid: (front + back) / 2};
   if (theme === 'football') buildFootball(group, room, court);
+  if (theme === 'basketball') buildBasketball(group, room, court);
 }

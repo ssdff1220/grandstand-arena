@@ -14,4 +14,9 @@ Modular Sci-Fi MegaKit
 Author: Quaternius
 Source: https://quaternius.com/packs/modularscifimegakit.html
 License: Creative Commons Zero 1.0 Universal (CC0)
-Project changes: selected glTF parts use shared texture paths.
+Parts used in all themes: Door_Frame_Square, Platform_DarkPlates, Prop_Light_Floor
+Project changes: selected glTF parts use shared texture paths and are scaled and positioned at runtime.
+
+Football and basketball scenery
+Source: dist/venue-theme-decor.js
+The pitch, goal, court, backboard, hoop and rail panels are project-authored Three.js geometry.
