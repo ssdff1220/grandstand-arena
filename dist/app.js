@@ -123,26 +123,73 @@ function enterArena(entry){
  try{history.replaceState(null,'','#'+new URLSearchParams(entry))}catch{}
  el('home').hidden=true;
  el('teamPanel').hidden=true;el('teamPanel').classList.remove('over-home');
+ el('statsPanel').hidden=true;el('statsPanel').classList.remove('over-home');
  const tag=entry.mode==='host'?'好友房 · 房主':entry.mode==='guest'?('好友房 · '+entry.room):'公共厅';
  el('presence').textContent=tag+(entry.platform?(' · '+(PLATFORM_NAMES[entry.platform]||entry.platform)+' '+entry.roomId):'');
  if(entry.mode==='public'&&entry.platform&&entry.roomId){media.setSource(entry.platform,entry.roomId);media.play()}
 }
-// 首页直接打开「我的角色」面板（显示在首页之上）
-el('editRoleHome').onclick=()=>{
- const panel=el('teamPanel');
+// 首页导航：直接打开面板（显示在首页之上）
+function openPanelFromHome(panelId){
+ const panel=el(panelId);
  panel.classList.add('over-home');panel.hidden=false;
- if(!preview){preview=venue.initJerseyPreview?.(el('jerseyPreview'));preview?.setTeam?.(appearance.team);preview?.setFaction?.(appearance.faction);preview?.setColor(appearance.jerseyColor);preview?.setAppearance?.(appearance)}
- applyAppearance();
-};
+ if(panelId==='teamPanel'){
+  if(!preview){preview=venue.initJerseyPreview?.(el('jerseyPreview'));preview?.setTeam?.(appearance.team);preview?.setFaction?.(appearance.faction);preview?.setColor(appearance.jerseyColor);preview?.setAppearance?.(appearance)}
+  applyAppearance();
+ }else if(panelId==='statsPanel'){
+  if(!statsStarted){statsStarted=true;import('./stats.js').then(m=>m.initStats(el('stats'))).catch(()=>{statsStarted=false;el('stats').textContent='数据面板暂时无法加载。'})}
+ }
+}
+el('homeRoleBtn').onclick=()=>openPanelFromHome('teamPanel');
+el('homeStatsBtn').onclick=()=>openPanelFromHome('statsPanel');
+// 首页 tab 切换进房方式
+const homeTabs=[...document.querySelectorAll('.home-tab')];
+for(const tab of homeTabs){
+ tab.onclick=()=>{
+  homeTabs.forEach(t=>t.classList.toggle('active',t===tab));
+  document.querySelectorAll('.home-panel').forEach(p=>p.hidden=p.dataset.panel!==tab.dataset.tab);
+ };
+}
+// 抖音/斗鱼进厅需投屏的提示
+function addPlatformHint(selectId){
+ const select=el(selectId);if(!select)return;
+ const hint=document.createElement('small');
+ hint.className='panel-hint';hint.hidden=true;
+ hint.textContent='抖音 / 斗鱼进厅后需按引导投屏到银幕';
+ select.closest('label').after(hint);
+ const update=()=>hint.hidden=!['douyin','douyu'].includes(select.value);
+ select.addEventListener('change',update);update();
+}
+addPlatformHint('publicPlatform');addPlatformHint('hostPlatform');
+// Esc 关闭面板
+document.addEventListener('keydown',e=>{
+ if(e.key!=='Escape')return;
+ const open=[...document.querySelectorAll('aside:not([hidden])')].pop();
+ if(open){open.hidden=true;open.classList.remove('over-home')}
+});
+function showRoomCode(room){
+ let bar=document.getElementById('roomCodeBar');
+ if(!bar){
+  bar=document.createElement('div');bar.id='roomCodeBar';
+  bar.style.cssText='position:fixed;top:72px;left:50%;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:12px;padding:12px 18px;background:#20283a;color:white;border:1px solid #61718e;border-radius:10px;font-size:14px';
+  document.body.append(bar);
+ }
+ bar.replaceChildren();
+ bar.append(document.createTextNode('好友房邀请码：'));
+ const code=document.createElement('b');code.textContent=room;code.style.cssText='letter-spacing:2px;color:#ffb26b;font-size:16px';bar.append(code);
+ const btn=document.createElement('button');btn.textContent='复制';
+ btn.onclick=async()=>{try{await navigator.clipboard.writeText(room);btn.textContent='已复制'}catch{btn.textContent='复制失败'}};bar.append(btn);
+ const close=document.createElement('button');close.textContent='关闭';close.onclick=()=>bar.remove();bar.append(close);
+}
 el('hostCreate').onclick=()=>{
  const platform=el('hostPlatform').value,roomId=el('hostRoomId').value.trim();
  if(!roomId){alert('请填写直播间号');return}
  const room=(crypto.randomUUID?.()||Math.random().toString(36)).slice(0,6).toUpperCase();
  enterArena({mode:'host',room,platform,roomId});
+ showRoomCode(room);
 };
 el('guestJoin').onclick=()=>{
  const room=el('inviteCode').value.trim().toUpperCase();
- if(!room){alert('请输入邀请码');return}
+ if(!/^[A-Z0-9]{4,16}$/.test(room)){alert('邀请码格式不对：4–16 位字母或数字');return}
  enterArena({mode:'guest',room});
 };
 el('publicEnter').onclick=()=>{
@@ -150,6 +197,10 @@ el('publicEnter').onclick=()=>{
  if(!roomId){alert('请填写直播间号');return}
  enterArena({mode:'public',platform,roomId});
 };
+// Enter 键提交
+el('hostRoomId').addEventListener('keydown',e=>{if(e.key==='Enter')el('hostCreate').click()});
+el('inviteCode').addEventListener('keydown',e=>{if(e.key==='Enter')el('guestJoin').click()});
+el('publicRoomId').addEventListener('keydown',e=>{if(e.key==='Enter')el('publicEnter').click()});
 
 // ===== 首页 · 近期赛事预告 =====
 // 电竞（CS2/无畏契约/英雄联盟）暂无免费实时 API，手动维护；体育赛事从 TheSportsDB 实时拉取。
@@ -175,7 +226,7 @@ function makeSchedCard(m){
  const vs=document.createElement('span');vs.textContent='vs';
  const r=document.createElement('b');r.textContent=m.right;
  match.append(l,vs,r);
- const date=document.createElement('div');date.className='sched-date';date.textContent=m.date+' · '+m.platform+'直播';
+ const date=document.createElement('div');date.className='sched-date';date.textContent=m.platform?(m.date+' · '+m.platform):m.date;
  card.append(top,ev,match,date);
  return card;
 }
@@ -196,6 +247,7 @@ async function fetchTodaySports(){
 }
 // Liquipedia 各游戏的子域名与分类
 const LP={cs2:{host:'counterstrike',cat:'CS2',cls:'cs2'},val:{host:'valorant',cat:'无畏契约',cls:'val'},lol:{host:'leagueoflegends',cat:'英雄联盟',cls:'lol'}};
+function relDate(ts){const d=new Date(ts),now=new Date();const day=x=>new Date(x.getFullYear(),x.getMonth(),x.getDate()).getTime();const diff=Math.round((day(d)-day(now))/86400000);if(diff===0)return '今天';if(diff===1)return '明天';if(diff===-1)return '昨天';return (d.getMonth()+1)+'月'+d.getDate()+'日'}
 async function fetchLiquipedia(game){
  const g=LP[game];if(!g)return [];
  try{
@@ -213,7 +265,7 @@ async function fetchLiquipedia(game){
    if(teams.length<2)continue;
    const tourA=card.querySelector('a[href*="#Results"]');
    const event=tourA?tourA.title.replace(/#Results$/,'').split('/').slice(0,2).join(' '):'实时赛程';
-   out.push({cat:g.cat,cls:g.cls,time,date:'今天',event,left:teams[0],right:teams[1],platform:'直播'});
+   out.push({cat:g.cat,cls:g.cls,time,date:relDate(ts),event,left:teams[0],right:teams[1],platform:'直播'});
    if(out.length>=2)break;
   }
   return out;

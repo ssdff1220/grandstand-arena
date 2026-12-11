@@ -9,12 +9,68 @@
 <!-- 首页（登录前入口） -->
 <section id="home" class="home">
   <div class="home-bg" aria-hidden="true"></div>
+
+  <nav class="home-nav">
+    <div class="brand"><i>◩</i> 看台 <small>GRANDSTAND</small></div>
+    <div class="home-nav-right">
+      <button id="homeStatsBtn" type="button">赛事中心</button>
+      <button id="homeRoleBtn" type="button">我的角色</button>
+    </div>
+  </nav>
+
   <div class="home-wrap">
-    <header class="home-hero">
-      <span class="home-badge"><i>◩</i> 看台 GRANDSTAND · 直播竞技场</span>
-      <h1 class="home-title">坐进虚拟看台<br><em>一起看比赛</em></h1>
-      <p class="home-sub">选好平台和直播间，选座、发弹幕、应援</p>
-    </header>
+    <div class="home-hero">
+      <div class="home-hero-main">
+        <div class="home-form">
+          <div class="home-tabs" role="tablist" aria-label="进房方式">
+            <button class="home-tab active" type="button" data-tab="public">公共观赛厅</button>
+            <button class="home-tab" type="button" data-tab="host">创建好友房</button>
+            <button class="home-tab" type="button" data-tab="guest">输入邀请码</button>
+          </div>
+
+          <div class="home-panel" data-panel="public">
+            <label>直播平台
+              <select id="publicPlatform">
+                <option value="huya">虎牙直播</option>
+                <option value="bili">哔哩哔哩</option>
+                <option value="douyin">抖音直播</option>
+                <option value="douyu">斗鱼直播</option>
+              </select>
+            </label>
+            <label>直播间号 <input id="publicRoomId" placeholder="如 660000"></label>
+            <button id="publicEnter" class="primary">进入公共厅</button>
+          </div>
+
+          <div class="home-panel" data-panel="host" hidden>
+            <label>直播平台
+              <select id="hostPlatform">
+                <option value="huya">虎牙直播</option>
+                <option value="bili">哔哩哔哩</option>
+                <option value="douyin">抖音直播</option>
+                <option value="douyu">斗鱼直播</option>
+              </select>
+            </label>
+            <label>直播间号 <input id="hostRoomId" placeholder="如 660000"></label>
+            <button id="hostCreate" class="primary">创建房间</button>
+          </div>
+
+          <div class="home-panel" data-panel="guest" hidden>
+            <label>邀请码 <input id="inviteCode" placeholder="如 ABC123" maxlength="16"></label>
+            <button id="guestJoin" class="primary">加入房间</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="home-scene">
+        <div class="scene-content">
+          <h1 class="home-title">坐进虚拟看台<br><em>一起看比赛</em></h1>
+          <p class="home-sub">选好平台和直播间，选座、发弹幕、应援</p>
+        </div>
+        <div class="scene-screen"></div>
+        <div class="scene-seats"></div>
+        <div class="scene-light"></div>
+      </div>
+    </div>
 
     <section class="home-schedule" aria-label="近期赛事预告">
       <div class="home-schedule-head">
@@ -23,65 +79,10 @@
       </div>
       <div id="homeSchedule" class="home-schedule-grid"></div>
     </section>
-
-    <section class="home-features" aria-label="功能亮点">
-      <div class="feature-grid">
-        <div class="feature-card"><span class="feature-icon">🎬</span><h3>一起看直播</h3><p>选平台和直播间，多人同看、换台同步</p></div>
-        <div class="feature-card"><span class="feature-icon">💺</span><h3>选座入座</h3><p>阶梯座位自由选座，起身走动看全场</p></div>
-        <div class="feature-card"><span class="feature-icon">💬</span><h3>弹幕互动</h3><p>快捷热梗 + 自定义弹幕，分轨飘屏</p></div>
-        <div class="feature-card"><span class="feature-icon">🙌</span><h3>应援打气</h3><p>五种应援动作，为你的主队助威</p></div>
-        <div class="feature-card"><span class="feature-icon">👥</span><h3>好友房</h3><p>邀请码加入，房主选台一起切</p></div>
-        <div class="feature-card"><span class="feature-icon">🎨</span><h3>自定义角色</h3><p>发型、发色、帽子、背名，做你自己</p></div>
-      </div>
-    </section>
-
-    <div class="home-entries">
-      <div class="home-entry">
-        <div class="home-entry-head"><span class="home-step">01</span><h3>创建好友房</h3></div>
-        <p class="home-entry-desc">你当房主，选好平台和直播间，好友凭邀请码加入，换台一起切</p>
-        <label>直播平台
-          <select id="hostPlatform">
-            <option value="huya">虎牙直播</option>
-            <option value="bili">哔哩哔哩</option>
-            <option value="douyin">抖音直播</option>
-            <option value="douyu">斗鱼直播</option>
-          </select>
-        </label>
-        <label>直播间号 <input id="hostRoomId" placeholder="如 660000"></label>
-        <button id="hostCreate" class="primary">创建房间 →</button>
-      </div>
-
-      <div class="home-entry">
-        <div class="home-entry-head"><span class="home-step">02</span><h3>输入邀请码</h3></div>
-        <p class="home-entry-desc">凭好友房的邀请码加入，入场自动播放房主当前频道</p>
-        <label>邀请码 <input id="inviteCode" placeholder="如 ABC123" maxlength="16"></label>
-        <button id="guestJoin" class="primary">加入房间 →</button>
-      </div>
-
-      <div class="home-entry">
-        <div class="home-entry-head"><span class="home-step">03</span><h3>按平台 + 直播间号进厅</h3></div>
-        <p class="home-entry-desc">选择相同组合的人自动进入同一公共观赛厅，各自独立播放</p>
-        <label>直播平台
-          <select id="publicPlatform">
-            <option value="huya">虎牙直播</option>
-            <option value="bili">哔哩哔哩</option>
-            <option value="douyin">抖音直播</option>
-            <option value="douyu">斗鱼直播</option>
-          </select>
-        </label>
-        <label>直播间号 <input id="publicRoomId" placeholder="如 660000"></label>
-        <button id="publicEnter" class="primary">进入公共厅 →</button>
-      </div>
-    </div>
-
-    <p class="home-foot">
-      <button id="editRoleHome" type="button" class="home-edit">🎨 编辑我的角色</button>
-      <span>先打扮好球迷形象，再选入口进厅</span>
-    </p>
   </div>
 </section>
 
-<header>
+<header class="arena-header">
   <div class="brand"><i>◩</i> 看台 <small>GRANDSTAND</small></div>
   <span id="presence">直播竞技场</span>
   <button id="castNow">投屏</button>

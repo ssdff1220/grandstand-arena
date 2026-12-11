@@ -49,6 +49,13 @@ const SAMPLE = {
           ['mzinho', '26–42', '55.1'],
           ['910', '33–47', '72.0'],
         ] } },
+        { heading: '队伍排名（HLTV 世界排名 · 2025 年 6 月）', table: { header: ['排名', '队伍'], rows: [
+          ['#1', 'Vitality'],
+          ['#2', 'The MongolZ'],
+          ['#3', 'Spirit'],
+          ['#4', 'FaZe'],
+          ['#5', 'NAVI'],
+        ] } },
       ],
     },
   ],
@@ -81,6 +88,7 @@ const SAMPLE = {
           ['12 月 15 日', 'T1 vs BLG'],
           ['12 月 15 日', 'Gen.G vs TES'],
         ] } },
+        { heading: '赛果', text: '示例：T1 2:1 Gen.G（接入真实数据后替换）' },
         { heading: '战队排名（示例）', table: { header: ['排名', '战队', '胜-负'], rows: [
           ['1', 'T1', '4-0'],
           ['2', 'BLG', '3-1'],
@@ -131,6 +139,15 @@ const SPORT_CN = { Baseball:'棒球', Soccer:'足球', Basketball:'篮球', 'Ame
 const THESPORTSDB_KEY = '123';
 
 // —— 实时赛程抓取 ——
+function relDate(ts) {
+  const d = new Date(ts), now = new Date();
+  const day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(d) - day(now)) / 86400000);
+  if (diff === 0) return '今天';
+  if (diff === 1) return '明天';
+  if (diff === -1) return '昨天';
+  return (d.getMonth() + 1) + '月' + d.getDate() + '日';
+}
 async function fetchLpSchedule(host, cat, cls) {
   try {
     const r = await fetch(`https://liquipedia.net/${host}/api.php?action=parse&page=Liquipedia:Matches&format=json&origin=*`);
@@ -142,13 +159,13 @@ async function fetchLpSchedule(host, cat, cls) {
     const out = [];
     for (const card of doc.querySelectorAll('.match-ticker-card')) {
       const ts = Number(card.dataset.matchTimestamp) * 1000;
-      const time = ts ? new Date(ts).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : '—';
+      const time = ts ? new Date(ts).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false }) : '—';
       const teams = [...new Set([...card.querySelectorAll(`a[href^="/${host}/"][title]`)].map(a => a.title.trim()).filter(t => t && !/[\/:#]/.test(t)))];
       if (teams.length < 2) continue;
       const tourA = card.querySelector('a[href*="#Results"]');
       const event = tourA ? tourA.title.replace(/#Results$/, '').split('/').slice(0, 2).join(' ') : '实时赛程';
       const link = tourA ? new URL(tourA.getAttribute('href'), `https://liquipedia.net`).href : `https://liquipedia.net/${host}/Liquipedia:Matches`;
-      out.push({ cat, cls, time, date: '即将', event, left: teams[0], right: teams[1], link });
+      out.push({ cat, cls, time, date: relDate(ts), event, left: teams[0], right: teams[1], link });
       if (out.length >= 6) break;
     }
     return out;
@@ -209,7 +226,7 @@ function renderSample(container, items) {
     const meta = E('p', 'event-meta', `数据日期 ${ev.date} · 来源 ${ev.source}`);
     const link = document.createElement('a');
     link.href = ev.sourceUrl; link.target = '_blank'; link.rel = 'noopener noreferrer';
-    link.textContent = '观赛入口 / 来源 ↗';
+    link.textContent = '查看数据来源 ↗';
     head.append(h3, meta, link);
     card.append(head);
     if (ev.summary) card.append(E('p', 'event-summary', ev.summary));
@@ -245,6 +262,7 @@ export async function initStats(container) {
 
   let active = CATEGORIES[0].key;
   const cache = {};
+  let renderSeq = 0;
 
   function renderTabs() {
     tabs.replaceChildren();
@@ -260,31 +278,33 @@ export async function initStats(container) {
   }
 
   async function renderContent() {
+    const key = active;               // 固定本次渲染的分类，避免跨 await 用到变化后的 active
+    const seq = ++renderSeq;
+    const cat = CATEGORIES.find(c => c.key === key);
     content.replaceChildren();
-    const cat = CATEGORIES.find(c => c.key === active);
 
-    // 近期赛程（实时；仅电竞/体育有免费数据源）
-    if (cat.lp || cat.key === 'sports') {
-      content.append(E('h4', 'event-sec-title', '近期赛程'));
-      const sched = E('div', 'home-schedule-grid');
-      content.append(sched);
-      sched.append(E('p', 'event-empty', '正在加载实时赛程…'));
-
-      let items = cache[active];
-      if (!items) {
-        items = cat.lp ? await fetchLpSchedule(cat.lp, cat.name, cat.key) : await fetchSportsSchedule();
-        cache[active] = items;
-      }
-      renderSchedule(sched, items);
-    }
-
-    // 赛果与数据（示例/历史）
-    const sample = SAMPLE[active] || [];
+    // 赛果与数据：同步渲染，不等待网络
+    const sample = SAMPLE[key] || [];
     if (sample.length) {
       content.append(E('h4', 'event-sec-title', '赛果与数据'));
       const box = E('div', '');
       content.append(box);
       renderSample(box, sample);
+    }
+
+    // 近期赛程：异步加载，慢时只影响这一块
+    if (cat.lp || cat.key === 'sports') {
+      const head = E('h4', 'event-sec-title', '近期赛程');
+      const sched = E('div', 'home-schedule-grid');
+      sched.append(E('p', 'event-empty', '正在加载实时赛程…'));
+      content.prepend(head, sched);
+
+      let items = cache[key];
+      if (!items) {
+        items = cat.lp ? await fetchLpSchedule(cat.lp, cat.name, cat.key) : await fetchSportsSchedule();
+        cache[key] = items;
+      }
+      if (seq === renderSeq) renderSchedule(sched, items);   // 仍是最新渲染才更新界面
     }
   }
 
