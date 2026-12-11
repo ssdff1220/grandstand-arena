@@ -15,7 +15,7 @@ arena?.seat(35);
 const id=crypto.randomUUID?.()||Math.random().toString(36);
 let shared=false,muted=false,last=0;
 const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('grandstand-audience'):null;
-function receive(kind,data){if(kind==='reaction'){if(data.id!==id && Number(data.seat)!==currentSeat && /^#[0-9a-f]{6}$/i.test(data.jersey)){arena?.setTeam?.(Number(data.seat),Object.hasOwn(teams,data.team)?data.team:null);arena?.setFaction?.(Number(data.seat),data.faction);arena?.setJersey?.(Number(data.seat),data.jersey)}arena?.react(data.type,data.seat,data.id===id);crowd.react(data.type)}else if(kind==='chat'){if(data.voice==='1')playQuickVoice(data.message);if(danmuEnabled){const line=document.createElement('span');line.className='danmu';line.style.top=(12+Math.random()*48)+'%';line.textContent=data.message;el('effects').append(line);line.addEventListener('animationend',()=>line.remove());}const li=document.createElement('li');li.textContent=(data.id===id?'你':'观众')+' · '+data.message;el('messages').append(li);if(el('messages').children.length>60)el('messages').firstChild.remove();if(!el('chatPanel').hidden)li.scrollIntoView({block:'nearest'})}}
+function receive(kind,data){if(kind==='reaction'){if(data.id!==id && Number(data.seat)!==currentSeat && /^#[0-9a-f]{6}$/i.test(data.jersey)){arena?.setTeam?.(Number(data.seat),Object.hasOwn(teams,data.team)?data.team:null);arena?.setFaction?.(Number(data.seat),data.faction);arena?.setJersey?.(Number(data.seat),data.jersey)}arena?.react(data.type,data.seat,data.id===id);crowd.react(data.type)}else if(kind==='chat'){if(data.voice==='1')playQuickVoice(data.message);if(danmuEnabled){const line=document.createElement('span');line.className='danmu';line.style.setProperty('--track',String(Math.random()));line.textContent=data.message;el('danmuLayer').append(line);line.addEventListener('animationend',()=>line.remove());}const li=document.createElement('li');li.textContent=(data.id===id?'你':'观众')+' · '+data.message;el('messages').append(li);if(el('messages').children.length>60)el('messages').firstChild.remove();if(!el('chatPanel').hidden)li.scrollIntoView({block:'nearest'})}}
 if(channel)channel.onmessage=e=>{if(!shared)receive(e.data.kind,e.data.data)};
 function send(kind,data){data.id=id;receive(kind,data);if(shared){fetch('/arena-'+(kind==='chat'?'chat':'react')+'?'+new URLSearchParams(data),{method:'POST'}).catch(console.warn)}else channel?.postMessage({kind,data})}
 fetch('/arena-mode').then(r=>r.text()).then(mode=>{if(mode!=='shared')return;const stream=new EventSource('/arena-events');stream.onopen=()=>shared=true;stream.onerror=()=>{shared=false;el('presence').textContent='正在重连'};stream.addEventListener('audience',e=>el('presence').textContent=e.data+' 人在场');for(const kind of ['chat','reaction'])stream.addEventListener(kind,e=>{const data=JSON.parse(e.data);if(data.id!==id)receive(kind,data)})}).catch(()=>{});
@@ -93,6 +93,15 @@ el('voiceMute').onclick = () => {
  syncVoiceControls();
  savePreference('arena.voiceMuted',voicePlayer.muted ? 'on' : 'off');
 };
+for (const [id, property] of [['danmuRange', '--danmu-range'], ['danmuSize', '--danmu-size']]) {
+ const select = el(id);
+ const key = 'arena.' + id;
+ const saved = readPreference(key, select.value);
+ if (Array.from(select.options).some(option => option.value === saved)) select.value = saved;
+ const apply = () => el('danmuLayer').style.setProperty(property, select.value);
+ apply();
+ select.addEventListener('change', () => { apply(); savePreference(key, select.value); });
+}
 const fadeSlider=el('danmuFade');
 const storedFade=Number(readPreference('arena.danmuTransparency','30'));
 if(Number.isFinite(storedFade)&&storedFade>=0&&storedFade<=100)fadeSlider.value=storedFade;
