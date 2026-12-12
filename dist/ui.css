@@ -91,3 +91,31 @@
 .event-empty{color:#8b94a8;padding:20px;text-align:center}
 
 .danmu-fade{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-size:14px}.danmu-fade input{width:76px;accent-color:#ee8542}.danmu-fade output{min-width:4ch;font-variant-numeric:tabular-nums}
+
+#memes{align-items:center;gap:7px;box-sizing:border-box}
+#memes #browsePhrases{background:#ff914d;border-color:#ff914d;color:#19120e;font-weight:700}
+#quickStrip{display:flex;flex:1;min-width:0;overflow:auto;gap:6px;scrollbar-width:none}
+#quickStrip button{max-width:min(100%,320px);overflow:hidden;flex:none;text-overflow:ellipsis}
+.phrase-pop{position:fixed;inset:auto auto 132px 3vw;margin:0;width:min(580px,94vw);box-sizing:border-box;max-height:calc(100dvh - 155px);overflow:auto;background:#141923;color:#eef0f7;border:1px solid #414958;border-radius:14px;padding:14px;box-shadow:0 12px 44px #0009;font-size:14px}
+.phrase-head,#phraseFilters{display:flex;align-items:center;gap:6px}
+.phrase-head input{flex:1;min-width:0;border:1px solid #444d61;border-radius:8px;background:#090e17;color:white;padding:10px}
+.phrase-head input:focus{outline:1px solid #ff914d}
+.phrase-head button{font-size:21px;line-height:1;background:none;border:0}
+#phraseFilters{margin:12px 0;flex-wrap:wrap}
+#phraseFilters button{padding:5px 9px;border-radius:20px;font-size:13px}
+#phraseFilters [aria-pressed=true]{color:#ffb681;background:#402a20;border-color:#e68c50}
+#phraseCount{margin-left:auto;color:#adb6c7;font-size:12px}
+#phraseResults{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;max-height:min(38dvh,310px);overflow:auto;overscroll-behavior:contain}
+#phraseResults button{text-align:left;line-height:1.45;padding:9px;overflow-wrap:anywhere}
+#phraseResults p{grid-column:1/-1;text-align:center;color:#bec5d1}
+#phraseSettings{left:auto;right:3vw;width:min(300px,94vw)}
+#phraseSettings:popover-open{display:grid;gap:12px}
+#phraseSettings label{justify-content:space-between}
+#phraseSettings input{flex:1}
+@media(max-width:650px){
+ .phrase-pop{bottom:158px;max-height:calc(100dvh - 170px);padding:10px}
+ #memes{gap:4px;padding-inline:6px}
+ #memes button{font-size:12px;padding-inline:5px}
+ #phraseFilters{gap:4px}
+ #phraseFilters button{padding:5px 7px}
+}

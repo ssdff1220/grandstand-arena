@@ -79,19 +79,103 @@ function playQuickVoice(message) {
   if (error.name !== 'AbortError') console.warn('弹幕语音播放失败', error);
  });
 }
-let phraseOffset=0;
-function showPhrases(){el('memes').querySelectorAll('[data-phrase]').forEach(b=>b.remove());
-for(let i=0;i<6;i++){const phrase=phrases[(phraseOffset+i)%phrases.length];
- const button=document.createElement('button');button.dataset.phrase=phrase;const clip=voiceClips.get(phrase);
- button.textContent=clip ? '🔊 '+(clip.label ?? phrase) : phrase;
- button.onclick=()=>send('chat',clip ? {message:phrase,voice:'1'} : {message:phrase});el('memes').append(button)
-}
-}
-el('morePhrases').onclick=()=>{phraseOffset=(phraseOffset+6)%phrases.length;showPhrases()};showPhrases();
 for(const [i,b] of [...el('look').children].entries()){const delta=[[.22,0],[0,.15],[0,-.15],[-.22,0]][i];b.onclick=()=>arena?.look(...delta)}
 
 const readPreference=(key,fallback)=>{try{return localStorage.getItem(key)??fallback}catch{return fallback}};
 function savePreference(key,value){try{localStorage.setItem(key,value)}catch{}}
+const picker = el('phrasePicker');
+const query = el('phraseQuery');
+const aliases = new Map([
+ ['👆🤓👇👆🤓👇👆🤓👇', '康康 朝天门 说唱'],
+ ['kskbl', '康康 康神开播了 cxy'],
+ ['zdjd', 'cxy 表哥'],
+ ['我能打上海major！', 'danking 蛋总 我要打上海'],
+ ['we are falcons', '猎鹰 法尔孔 danking 蛋总'],
+ ['maybe not today maybe not tomorrow but one day i will be a champion', 'niko 尼公子 冠军'],
+ ['都是铜陵人我原本没想酱味大鸡', '康康 同龄人 降维打击'],
+ ['我是冠军他是什么', '康康 老子是冠军'],
+ ['遇上我们，你们才是挑战者', '康康 遇到我们'],
+ ['lets go！ lets go！', '康康'],
+ ['我从山中来', '康康 兰花草'],
+ ['这不是外挂！', 'cxy 表哥']
+]);
+const normalizePhrase = text => text.normalize('NFKC').toLowerCase().replace(/[\s’']/g, '');
+let recent = [];
+try {
+ const saved = JSON.parse(readPreference('arena.recentPhrases', '[]'));
+ if (Array.isArray(saved)) recent = saved.filter(item => phrases.includes(item)).slice(0,12);
+} catch { /* Ignore invalid saved history. */ }
+let phraseOffset = 0;
+let filter = 'all';
+
+function phraseButton(phrase) {
+ const clip = voiceClips.get(phrase);
+ const button = document.createElement('button');
+ button.dataset.phrase = phrase;
+ button.textContent = clip ? '🔊 ' + (clip.label ?? phrase) : phrase;
+ button.title = phrase;
+ button.onclick = () => {
+  send('chat', clip ? {message:phrase, voice:'1'} : {message:phrase});
+  recent = [phrase, ...recent.filter(item => item !== phrase)].slice(0,12);
+  savePreference('arena.recentPhrases', JSON.stringify(recent));
+  if (picker.matches(':popover-open')) picker.hidePopover();
+ };
+ return button;
+}
+
+function showPhrases() {
+ const group = Array.from({length:6}, (_,i) => phrases[(phraseOffset+i) % phrases.length]);
+ el('quickStrip').replaceChildren(...group.map(phraseButton));
+ el('quickStrip').scrollLeft = 0;
+}
+el('morePhrases').onclick = () => {
+ phraseOffset = (phraseOffset + 6) % phrases.length;
+ showPhrases();
+};
+showPhrases();
+
+function renderPicker() {
+ const term = normalizePhrase(query.value);
+ const matches = (filter === 'recent' ? recent : phrases).filter(phrase => {
+  const clip = voiceClips.get(phrase);
+  const kind = !clip ? 'text' : clip.file.startsWith('robot-') ? 'robot' : 'voice';
+  if (filter !== 'all' && filter !== 'recent' && filter !== kind) return false;
+  return [phrase, clip?.label, aliases.get(phrase)].some(text => text && normalizePhrase(text).includes(term));
+ });
+ el('phraseCount').textContent = matches.length + ' 条';
+ const results = el('phraseResults');
+ results.replaceChildren(...matches.map(phraseButton));
+ results.scrollTop = 0;
+ if (!matches.length) {
+  const empty = document.createElement('p');
+  empty.textContent = filter === 'recent' && !recent.length ? '发过的快捷弹幕会在这里显示' : '没有找到，试试其他关键词或切换到全部';
+  results.append(empty);
+ }
+}
+function selectFilter(value) {
+ filter = value;
+ for (const button of el('phraseFilters').querySelectorAll('button')) {
+  button.setAttribute('aria-pressed', String(button.dataset.filter === filter));
+ }
+ renderPicker();
+}
+el('phraseFilters').onclick = event => {
+ if (event.target.dataset.filter) selectFilter(event.target.dataset.filter);
+};
+picker.addEventListener('beforetoggle', event => {
+ if (event.newState === 'open') {
+  query.value = '';
+  selectFilter('all');
+ }
+});
+query.oninput = renderPicker;
+query.onkeydown = event => {
+ if (event.key === 'Enter' && !event.isComposing && !event.repeat && query.value.trim()) {
+  event.preventDefault();
+  el('phraseResults').querySelector('button')?.click();
+ }
+};
+
 const volumeSlider = el('voiceVolume');
 volumeSlider.value = readPreference('arena.voiceVolume','60');
 voicePlayer.muted = readPreference('arena.voiceMuted','off') === 'on';
