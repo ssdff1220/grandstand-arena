@@ -47,6 +47,24 @@ const phrases=[
  '错哥 我们虾了','翻了翻了','开了你🐲吗',
  '别急，有钳！','这都能接？','半场开香槟','这把我奶的','把把起大狙，把把没经济','保枪也是战术','一滴血也是满状态','教练正在热身','这烟里有人！','牛逼','漂！漂！漂！','下一张图：飞机场','发送他们的房子','真他妈菜','傻逼'];
 const voiceClips = new Map([
+ ['👆🤓👇👆🤓👇👆🤓👇', {file:'chaotianmen.mp3'}],
+ ['哈哈哈哈哈', {file:'robot-6.mp3'}],
+ ['哦哦哦哦哦哦', {file:'robot-7.mp3'}],
+ ['这不是外挂！', {file:'no-cheat.mp3'}],
+ ['啊啊啊啊啊', {file:'robot-12.mp3'}],
+ ['扎啤吧你', {file:'robot-15.mp3'}],
+ ['我是冠军他是什么', {file:'winner.mp3'}],
+ ['颗秒！', {file:'robot-26.mp3'}],
+ ['黑子说话！', {file:'robot-29.mp3'}],
+ ['荣荣荣荣荣荣', {file:'robot-34.mp3'}],
+ ['maybe not today maybe not tomorrow but one day i will be a champion', {file:'niko-champion.mp3'}],
+ ['we are falcons', {file:'we-are-falcons.mp3'}],
+ ['空悲切', {file:'robot-38.mp3'}],
+ ['都是铜陵人我原本没想酱味大鸡', {file:'peers.mp3'}],
+ ['喵喵喵喵喵喵', {file:'robot-47.mp3'}],
+ ['遇上我们，你们才是挑战者', {file:'challenger.mp3'}],
+ ['我从山中来', {file:'mountains.mp3'}],
+ ['妈妈', {file:'robot-51.mp3'}],
  ['lets go！ lets go！', {label:'lets go！ lets go！', file:'kangkang-lets-go.mp3'}],
  ['kskbl', {label:'康神开播啦', file:'kskbl.mp3'}],
  ['zdjd', {label:'真的假的', file:'zdjd.mp3'}],
@@ -65,7 +83,7 @@ let phraseOffset=0;
 function showPhrases(){el('memes').querySelectorAll('[data-phrase]').forEach(b=>b.remove());
 for(let i=0;i<6;i++){const phrase=phrases[(phraseOffset+i)%phrases.length];
  const button=document.createElement('button');button.dataset.phrase=phrase;const clip=voiceClips.get(phrase);
- button.textContent=clip ? '🔊 '+clip.label : phrase;
+ button.textContent=clip ? '🔊 '+(clip.label ?? phrase) : phrase;
  button.onclick=()=>send('chat',clip ? {message:phrase,voice:'1'} : {message:phrase});el('memes').append(button)
 }
 }
